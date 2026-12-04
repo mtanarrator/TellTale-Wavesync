@@ -1,5 +1,13 @@
 # TellTale WaveSync - Change Summary
 
+## v2.0.2 - Selected scope and track safety
+
+- **Selected clips mean selected events:** a selected track no longer marks every event on it as selected. This fixes the report where 5 selected events expanded to 22 groups; track selection is now a fallback only when no individual events are selected.
+- **No whole-master-track expansion:** a pinned master no longer pulls its entire track into a selected-clips run.
+- **No cross-track grouped moves:** grouped A/V lane relocation is disabled again until VEGAS host validation. Overlapping grouped camera units stay on their source tracks, so a video cannot be moved onto another track's lane. Crossfade protection logs when it leaves them in place.
+- **FFmpeg setup retained:** the v2.0.1 detection dialog (WinGet, VEGAS-bundled, manual, download page, audio-only fallback) is unchanged.
+- **Docs and assets:** README, release notes and installers updated to 2.0.2.
+
 ## v2.0.1 - FFmpeg setup and scoped safety
 
 - **FFmpeg preflight:** WaveSync detects FFmpeg before syncing. If it is missing, a setup dialog offers automatic WinGet installation, the FFmpeg bundled with some VEGAS installations (including VEGAS 23), locating an existing `ffmpeg.exe`, or opening the official download page. The selected path is saved in settings.
