@@ -1,6 +1,15 @@
-# TellTale WaveSync — Change Summary
+# TellTale WaveSync - Change Summary
 
-## v2.0.0 — Global matching & trustworthy metadata
+## v2.0.1 - FFmpeg setup and scoped safety
+
+- **FFmpeg preflight:** WaveSync detects FFmpeg before syncing. If it is missing, a setup dialog offers automatic WinGet installation, the FFmpeg bundled with some VEGAS installations (including VEGAS 23), locating an existing `ffmpeg.exe`, or opening the official download page. The selected path is saved in settings.
+- **No silent partial runs:** cancelling the FFmpeg prompt aborts the sync with a clear message instead of skipping video clips and applying a partial graph.
+- **VEGAS 23 discovery:** the locator checks the running VEGAS folder and version directories, WinGet packages, common install paths, and `PATH`; it never falls back to a bare `"ffmpeg"` executable name.
+- **Selected-only scope:** a selected track no longer pulls unselected groups into a selected-event run. This fixes the report where 5 selected events queued 8 groups and moved unrelated SFX/music.
+- **Audio-only fallback:** when **Include video clips** is off, the dialog can continue without FFmpeg using the built-in WAV/MP3 decoder.
+- **Docs:** FFmpeg is documented as required for video containers, and the README install links and release assets are updated to 2.0.1.
+
+## v2.0.0 - Global matching & trustworthy metadata
 
 - **Global matching is now the default:** clips are matched pairwise through a sparse audio graph and solved together as relative positions. No single master anchor is required; the selected master only pins the overall gauge.
 - **Automatic legacy fallback:** sparse/sequence-only graphs, fewer than two analyzable events, more than 400 unique media paths, or roughly 512 MB of retained audio fall back to the unchanged master-anchor pipeline with a clear warning.
