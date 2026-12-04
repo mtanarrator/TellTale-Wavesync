@@ -32,7 +32,7 @@ namespace VegasAudioSync.Services
         /// whole to adjacent Sync Lanes of each member's source track, preserving
         /// TrackEventGroup membership (and re-grouping defensively if the host drops it).
         /// </summary>
-        private const bool EnableGroupLaneMove = true;
+        private const bool EnableGroupLaneMove = false;
 
         /// <summary>Jumps larger than this are treated as a bad measurement and clamped.</summary>
         private const double MaxStepJumpSeconds = 10.0;

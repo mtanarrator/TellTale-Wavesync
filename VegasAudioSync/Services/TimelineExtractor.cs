@@ -182,19 +182,16 @@ namespace VegasAudioSync.Services
             logCallback?.Invoke($"Inspecting {vegas.Project.Tracks.Count} project tracks (selectedOnly={selectedOnly}, includeVideoEvents={includeVideoEvents})...");
 
             int totalSelectedEventsAcrossProject = 0;
-            bool masterHasSelectedEvent = false;
             if (selectedOnly)
             {
                 foreach (Track t in vegas.Project.Tracks)
                 {
                     if (!CanProvideAudio(t, includeVideoEvents)) continue;
-                    string tid = $"Track_{t.Index}";
                     foreach (TrackEvent ev in t.Events)
                     {
                         if (ev.Selected)
                         {
                             totalSelectedEventsAcrossProject++;
-                            if (tid == masterTrackId) masterHasSelectedEvent = true;
                         }
                     }
                 }
@@ -237,10 +234,7 @@ namespace VegasAudioSync.Services
             {
                 bool included = !selectedOnly
                     || gp.Members.Any(m => m.Selected
-                        || (!anySelectedEvents && m.Track != null && m.Track.Selected))
-                    || (!string.IsNullOrEmpty(masterTrackId)
-                        && string.Equals(gp.PrimaryTrackId, masterTrackId, StringComparison.Ordinal)
-                        && !masterHasSelectedEvent);
+                        || (!anySelectedEvents && m.Track != null && m.Track.Selected));
 
                 foreach (var m in gp.Members)
                 {
@@ -277,15 +271,9 @@ namespace VegasAudioSync.Services
                     continue;
 
                 string currentTrackId = $"Track_{track.Index}";
-                bool includeWholeMasterFallback = selectedOnly
-                    && !string.IsNullOrEmpty(masterTrackId)
-                    && currentTrackId == masterTrackId
-                    && !masterHasSelectedEvent;
-
                 bool trackHasIncludedPrimary = includedPrimaryTrackIndexes.Contains(track.Index);
-
                 bool trackHasSelectedEvents = false;
-                if (selectedOnly && !includeWholeMasterFallback)
+                if (selectedOnly)
                 {
                     foreach (TrackEvent ev in track.Events)
                     {
@@ -323,7 +311,6 @@ namespace VegasAudioSync.Services
                     eventIndex++;
 
                     bool allowBySelection = !selectedOnly
-                        || includeWholeMasterFallback
                         || ev.Selected
                         || (totalSelectedEventsAcrossProject == 0 && track.Selected);
 
@@ -529,10 +516,6 @@ namespace VegasAudioSync.Services
 
                 if (trackDesc.Events.Count > 0)
                 {
-                    if (includeWholeMasterFallback)
-                    {
-                        logCallback?.Invoke($"Included master track '{trackName}' as reference anchor for selected events.");
-                    }
                     request.Tracks.Add(trackDesc);
                 }
             }
@@ -661,7 +644,7 @@ namespace VegasAudioSync.Services
                         Track = track,
                         Event = member,
                         IsVideo = isVideo,
-                        Selected = member.Selected || track.Selected,
+                        Selected = member.Selected,
                         TimelineStartSeconds = start,
                         TimelineLengthSeconds = length,
                         MediaStartSeconds = mediaStart,
