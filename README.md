@@ -63,8 +63,8 @@ Copy the compiled extension DLLs (`TellTale_Audiosync.dll`, `telltale_sync_core.
 C:\ProgramData\Vegas Pro\<version>\Application Extensions\
 ```
 
-### FFmpeg (recommended)
-FFmpeg is used for fast, seekable decoding of long takes and video containers. TellTale WaveSync looks for `ffmpeg.exe` in the WinGet packages folder, common install paths, and `PATH`. If FFmpeg is missing, the extension still works, but multi-hour takes are decoded with the slower built-in decoder.
+### FFmpeg (required for video clips)
+WaveSync detects FFmpeg before it starts a sync. If it is missing, the panel offers to install it automatically with WinGet, use the FFmpeg bundled with some VEGAS installations, locate an existing `ffmpeg.exe`, or open the official download page when WinGet is unavailable. FFmpeg is required for camera/video containers such as MP4, MOV and MXF. The built-in decoder still covers WAV/MP3, but long takes are slower and video clips cannot be analyzed without FFmpeg. Keep `ffprobe.exe` next to `ffmpeg.exe` for the best metadata and grouping results.
 
 ---
 

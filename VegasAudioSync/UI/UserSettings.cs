@@ -59,6 +59,10 @@ namespace VegasAudioSync.UI
         [DataMember(Name = "clip_order")]
         public string ClipOrder { get; set; } = "auto";
 
+        /// <summary>User-selected ffmpeg.exe path, if they located one manually.</summary>
+        [DataMember(Name = "ffmpeg_path")]
+        public string FfmpegPath { get; set; }
+
         [OnDeserializing]
         private void ApplyDocumentedDefaults(StreamingContext context)
         {

@@ -231,11 +231,13 @@ namespace VegasAudioSync.Services
             var groupByMemberVegasId = new Dictionary<long, GroupPlan>();
             var includedGroupIds = new HashSet<string>(StringComparer.Ordinal);
             var includedPrimaryTrackIndexes = new HashSet<int>();
+            bool anySelectedEvents = totalSelectedEventsAcrossProject > 0;
 
             foreach (var gp in allGroups)
             {
                 bool included = !selectedOnly
-                    || gp.Members.Any(m => m.Selected || (m.Track != null && m.Track.Selected))
+                    || gp.Members.Any(m => m.Selected
+                        || (!anySelectedEvents && m.Track != null && m.Track.Selected))
                     || (!string.IsNullOrEmpty(masterTrackId)
                         && string.Equals(gp.PrimaryTrackId, masterTrackId, StringComparison.Ordinal)
                         && !masterHasSelectedEvent);

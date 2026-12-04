@@ -639,7 +639,7 @@ namespace VegasAudioSync.UI
 
             if (string.IsNullOrEmpty(_cachedFfmpegPath))
             {
-                _cachedFfmpegPath = await Task.Run(() => FindFfmpegBinary());
+                _cachedFfmpegPath = await Task.Run(() => FfmpegLocator.Find(_settings.FfmpegPath));
             }
         }
 
@@ -1240,13 +1240,16 @@ namespace VegasAudioSync.UI
                     AppendLog("Enabled video clip audio because the selected master is a video track.");
                 }
 
-                // Resolve FFmpeg/ffprobe before extraction: the extractor uses
-                // ffprobe for container timecode and creation-time metadata.
-                if (string.IsNullOrEmpty(_cachedFfmpegPath))
+                // Resolve FFmpeg before extraction. Video containers need it; the
+                // setup dialog offers WinGet, the VEGAS-bundled binary, or a manual
+                // ffmpeg.exe selection.
+                string ffmpegBin = await EnsureFfmpegAsync(ChkIncludeVideo.IsChecked != true);
+                if (string.IsNullOrEmpty(ffmpegBin))
                 {
-                    _cachedFfmpegPath = await Task.Run(() => FindFfmpegBinary());
+                    SetStatus("FFmpeg is required to analyze video. Sync cancelled.", StatusWarningColor);
+                    AppendLog("Sync cancelled: FFmpeg was not found. Install it from the prompt, or locate ffmpeg.exe, then try again.");
+                    return;
                 }
-                string ffmpegBin = _cachedFfmpegPath;
 
                 // Fast COM extraction on the UI thread (no synchronous ffprobe spawns).
                 SyncTaskRequest request = TimelineExtractor.ExtractFromVegas(
@@ -1470,44 +1473,50 @@ namespace VegasAudioSync.UI
             }
         }
 
-        private static string FindFfmpegBinary()
+        /// <summary>
+        /// Finds FFmpeg, prompting with install/locate options when it is absent.
+        /// Returns null when the operator cancels; callers must then abort the run.
+        /// </summary>
+        private async Task<string> EnsureFfmpegAsync(bool allowAudioOnly)
         {
-            try
+            string path = _cachedFfmpegPath;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
             {
-                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string wingetDir = Path.Combine(localAppData, "Microsoft", "WinGet", "Packages");
-                if (Directory.Exists(wingetDir))
+                path = await Task.Run(() => FfmpegLocator.Find(_settings.FfmpegPath));
+            }
+
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                _cachedFfmpegPath = path;
+                return path;
+            }
+
+            var dialog = new FfmpegSetupDialog(_settings.FfmpegPath, allowAudioOnly)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                if (dialog.ContinueWithoutFfmpeg)
                 {
-                    var matches = Directory.GetFiles(wingetDir, "ffmpeg.exe", SearchOption.AllDirectories);
-                    if (matches.Length > 0) return matches[0];
+                    _cachedFfmpegPath = "ffmpeg";
+                    AppendLog("FFmpeg is not installed; continuing with the built-in decoder. Video clips cannot be analyzed in this mode.");
+                    SetStatus("Continuing without FFmpeg (audio-only fallback).", StatusWarningColor);
+                    return "ffmpeg";
                 }
 
-                string[] candidates = {
-                    @"C:\ffmpeg\bin\ffmpeg.exe",
-                    @"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
-                    @"C:\Program Files (x86)\ffmpeg\bin\ffmpeg.exe",
-                    @"C:\Program Files\BorisFX\Vegas Pro 2027\VEGASCapture\ffmpeg.exe",
-                    @"C:\Program Files\VEGAS\VEGAS Pro 22.0\VEGASCapture\ffmpeg.exe",
-                    @"C:\Program Files\VEGAS\VEGAS Pro 21.0\VEGASCapture\ffmpeg.exe"
-                };
-                foreach (var c in candidates)
+                if (!string.IsNullOrEmpty(dialog.SelectedPath))
                 {
-                    if (File.Exists(c)) return c;
+                    _settings.FfmpegPath = dialog.SelectedPath;
+                    UserSettingsStore.Save(_settings);
+                    _cachedFfmpegPath = dialog.SelectedPath;
+                    AppendLog("Using FFmpeg: " + dialog.SelectedPath);
+                    return dialog.SelectedPath;
                 }
+            }
 
-                string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-                foreach (string dir in pathEnv.Split(Path.PathSeparator))
-                {
-                    if (string.IsNullOrWhiteSpace(dir)) continue;
-                    string candidate = Path.Combine(dir.Trim(), "ffmpeg.exe");
-                    if (File.Exists(candidate)) return candidate;
-                }
-            }
-            catch
-            {
-                // Fallback to standard PATH invocation
-            }
-            return "ffmpeg";
+            return null;
         }
 
         private void ClearLog()
