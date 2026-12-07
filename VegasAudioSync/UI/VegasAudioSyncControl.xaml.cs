@@ -1144,8 +1144,8 @@ namespace VegasAudioSync.UI
         private void ShowResultSummary(TimelineApplier.ApplyResult apply, int unalignedCount, string masterLabel,
             SyncPathSummary path)
         {
-            // Global matching pins the selected master only as a gauge; it is not
-            // an anchor, so do not show the master track name as the reference.
+            // Global matching aligns from relative audio edges; there is no master
+            // anchor, so report the path instead of a track name.
             string reference = path.GlobalPath
                 ? "Reference: Global graph"
                 : "Reference " + masterLabel;
@@ -1308,18 +1308,17 @@ namespace VegasAudioSync.UI
                     AppendLog(DstDisplayName + " enabled: recorded timestamps are ignored for placement, so camera clock jumps cannot move or reorder clips; no tracks will be added.");
                 }
 
-                if (globalMatching)
+                if (!globalMatching)
                 {
-                    AppendLog("Reference: Global graph — relative sync decides alignment; no master anchor is used.");
-                }
-                else if (masterChoice != null && !string.IsNullOrEmpty(masterChoice.TrackId))
-                {
-                    request.MasterTrackId = masterChoice.TrackId;
-                    AppendLog($"Master anchor locked to {masterChoice.TrackId} (longest take on that track).");
-                }
-                else
-                {
-                    AppendLog("Master anchor: Auto (recommended) — longest continuous take.");
+                    if (masterChoice != null && !string.IsNullOrEmpty(masterChoice.TrackId))
+                    {
+                        request.MasterTrackId = masterChoice.TrackId;
+                        AppendLog($"Master anchor locked to {masterChoice.TrackId} (longest take on that track).");
+                    }
+                    else
+                    {
+                        AppendLog("Master anchor: Auto (recommended) — longest continuous take.");
+                    }
                 }
 
                 int eventCount = 0;
@@ -1353,11 +1352,11 @@ namespace VegasAudioSync.UI
                     SyncPathSummary pathSummary = SummarizeManifest(manifest);
                     if (pathSummary.GlobalPath)
                     {
-                        AppendLog("Reference: Global graph (the selected master only pins the gauge).");
+                        AppendLog("Reference: Global graph — no master anchor; relative audio edges decide alignment.");
                     }
                     else
                     {
-                        AppendLog($"Master reference track: {manifest.MasterTrackId}");
+                        AppendLog($"Reference: Legacy master anchor - track {manifest.MasterTrackId}.");
                     }
 
                     if (manifest.Warnings != null)

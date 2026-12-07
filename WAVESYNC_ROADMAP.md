@@ -66,11 +66,12 @@ builds. Nothing is lost and nothing unreviewed ships.
 informational version and print it next to the engine version in the status line.
 *Exit:* log shows `ext 2.0.3+<sha>` and engine `v0.2.x`; a stale DLL is visible.
 
-**P0-4 — 2.0.3: consolidate the Reference log.** Three strings report the same fact
-(`VegasAudioSyncControl.xaml.cs:1150`, `:1313`, `:1356`), and one still claims the selected
-master *"pins the gauge"*, which the global path no longer does. Delete the duplicates and
-the stale claim now; P1-4 later drives the surviving line from the manifest mode.
-*Exit:* one log line per run; no wording that contradicts the README.
+**P0-4 — 2.0.3: consolidate the Reference log.** **Done 2026-12-07.** The run now emits one
+Reference line after the manifest arrives, from the path the engine actually took: global
+reports "no master anchor", legacy reports the reference track. The pre-run duplicate and
+the stale "the selected master only pins the gauge" claim are gone, and the result-summary
+comment no longer describes a pin.
+*Exit met:* one log line per run; no wording that contradicts the README.
 
 **P0-5 — Fix the release surface.** The Gumroad listing still says v2.0.0 and links the
 v2.0.0 release. Align product page, website card, and README with the current version.
