@@ -1,6 +1,6 @@
 # Agent Handover - TellTale WaveSync
 
-> **Current plan:** [`ROADMAP.md`](ROADMAP.md) and [`ROADMAP_TRACKER.csv`](ROADMAP_TRACKER.csv)
+> **Current plan:** [`WAVESYNC_ROADMAP.md`](WAVESYNC_ROADMAP.md) and [`WAVESYNC_ROADMAP_TRACKER.csv`](WAVESYNC_ROADMAP_TRACKER.csv)
 > (created 2026-12-07, baseline v2.0.2). The sections below are historical and stop at
 > v1.4.3; treat the roadmap as the source of truth for what happens next.
 
