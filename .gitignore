@@ -4,6 +4,8 @@ VegasAudioSync/obj/
 TestHarness/bin/
 TestHarness/obj/
 Installer/Output/
+# Parked diagnostics: synthetic music fixtures, not part of the build.
+_fixtures/
 *.exe
 *.msi
 *.wixpdb
