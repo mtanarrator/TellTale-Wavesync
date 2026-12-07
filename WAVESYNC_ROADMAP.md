@@ -22,7 +22,7 @@ checked from a command, a test, or a release artifact — not from opinion.
 
 | Phase | Theme | Ships as | Est. | Gate |
 |---|---|---|---|---|
-| P0 | Tree hygiene and one honest release | 2.0.3 | 0.5–1 d | `git status` clean; release hash recorded |
+| P0 | Tree hygiene, evidence, and one honest release | 2.0.3 | 1–1.5 d | `git status` clean; a run leaves a log file on disk |
 | P1 | Structured outcomes (kill the string protocol) | 2.1.0 | 2–3 d | Manifest round-trip + summary parity test |
 | P2 | Ambiguity as first-class (music) | 2.1.0 | 3–5 d | Fixture gate passes, or documented fallback |
 | P3 | Test seams and coverage where the risk is | 2.2.0 | 4–6 d | Pikmeir case is a named passing test |
@@ -35,7 +35,7 @@ string protocol that P1 removes.
 
 ---
 
-## P0 — Tree hygiene and one honest release
+## P0 — Tree hygiene, evidence, and one honest release
 
 The tree carried six modified files from Dec 5 (candidate caps, weight scaling, lane
 naming, and `EnableGroupLaneMove = true`) that were in no release and no commit. On
@@ -88,6 +88,19 @@ be reconciled there, not applied twice. The extractor fallback and the group-mov
 dropped.
 *Exit:* each hunk has a keep/drop note; keeps land as small reviewed commits with tests.
 *Release:* 2.1.0.
+
+**P0-8 — Persistent session log.** The Activity Log lives only inside the panel
+(`AppendLog` appends to in-memory lists that feed `TxtLog`), so closing VEGAS discards it.
+Copy Log is the only export, which is why support reports arrive without evidence. Write a
+daily rolling file at `%LOCALAPPDATA%\TellTale\WaveSync\wavesync-YYYYMMDD.log` (append,
+cap ~2 MB, keep a week), and start every run with a header: extension and engine version,
+project name, track/event counts, options, and the path the engine took. Keep the panel
+unchanged. Log identifiers and counts only — never audio, never file contents — and never
+upload anything.
+*Exit:* a completed run leaves the header, one line per event, every warning, and the
+summary in the file; a second run appends to the same day file; rotation bounds disk use;
+nothing leaves the machine.
+*Release:* 2.0.3. Unblocks the evidence side of P2-8.
 
 ### Open decisions
 
@@ -175,9 +188,10 @@ unaligned with a plain explanation. No move, no crossfade, no lane.
 `close`/`pad` accepted within 20 ms **or** flagged ambiguous (policy: never a wrong lag).
 The script exits non-zero on failure.
 
-**P2-8 — One real project.** The forum reviewer's music-heavy project, or a local
+**P2-8 - One real project.** The forum reviewer's music-heavy project, or a local
 equivalent, with per-edge margins logged for the first time. This is the hold-out set that
-stops us overfitting the synthetic fixture.
+stops us overfitting the synthetic fixture. Collect the evidence with the P0-8 session log
+rather than asking anyone to click Copy Log before closing VEGAS.
 
 **Fallback if P2-7 fails twice:** ship the ambiguity gate only (refuse ties), document the
 limitation, and treat a different matching approach as a later module swap — not a rewrite.
@@ -259,7 +273,7 @@ Do not start these for their own sake.
 | Ambiguity gate too strict, refuses good music | Fixture thresholds + one real project + "refuse, don't move" policy |
 | Applier split changes destructive behaviour | Characterization tests first; same entry point; ship behind 2.2.0 |
 | Fixture overfitting | Hold-out project in P2-8; never tune to a single synthetic pair |
-| Hygiene work stalls the fix | P0 is time-boxed to one day; if it overruns, park tuning in a branch |
+| Hygiene work stalls the fix | P0 is time-boxed to 1.5 days; if it overruns, park tuning in a branch |
 
 ## Definition of done
 
