@@ -230,10 +230,10 @@
                         </UniformGrid>
 
                         <!-- Organize by Device -->
-                        <Button x:Name="BtnOrganizeDevices" Content="Organize Tracks by Device/Folder…" Height="30" FontSize="11"
+                        <Button x:Name="BtnOrganizeDevices" Content="Organize Tracks by Device…" Height="30" FontSize="11"
                                 HorizontalAlignment="Stretch" Margin="0,0,0,12"
                                 Style="{StaticResource ModernSecondaryButton}" Click="BtnOrganizeDevices_Click"
-                                ToolTip="Scan timeline media, group clips by recording device or media folder, and build one video track per camera or one audio track per recorder. Nothing changes until you confirm the preview."/>
+                                ToolTip="Scans timeline media, groups clips by camera or recorder, and creates paired Video + Audio tracks per camera and one Audio track per recorder. Nothing changes until you confirm the preview."/>
 
                         <!-- What to sync -->
                         <TextBlock Text="WHAT TO SYNC" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,0,0,4"/>
@@ -274,15 +274,15 @@
                         </CheckBox>
 
                         <CheckBox x:Name="ChkPreserveOrder" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
-                                  ToolTip="Use for footage recorded across a daylight-saving change; placement comes from audio correlation instead of camera timestamps, so drift correction, dropped-frame repair and lane splitting are unavailable while it is on.">
+                                  ToolTip="Use only when your tracks are already organized and spaced correctly on the timeline. Ignores camera timestamps and bypasses Global Matching, shifting each device's clips together as one rigid block. Drift correction, dropped-frame repair, and lane splitting are unavailable while this is on.">
                             <StackPanel>
-                                <TextBlock Text="Force audio-only placement (DST)" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Ignores camera timestamps that jump an hour" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                <TextBlock Text="Ignore camera clocks" FontSize="12" Foreground="#E7E9EF"/>
+                                <TextBlock Text="Bypasses Global Matching; shifts each already-organized track as one rigid block" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
                             </StackPanel>
                         </CheckBox>
 
                         <TextBlock x:Name="TxtPreserveHint"
-                                   Text="DST mode is ON. Drift correction, dropped-frame repair, and lane splitting are locked. Click a locked option to review the trade-off."
+                                   Text="Ignore camera clocks is ON. Global Matching, drift correction, dropped-frame repair, and lane splitting are bypassed — tracks must already be organized and spaced on the timeline."
                                    FontSize="11" Foreground="#E0A34A" TextWrapping="Wrap" Margin="0,5,0,0" Visibility="Collapsed"/>
 
                         <!-- Result layout -->
@@ -403,7 +403,7 @@
                 </Border>
 
                 <!-- 2b. Master Reference Track Selector -->
-                <Border Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource SurfaceCardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                <Border x:Name="MasterAnchorCard" Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource SurfaceCardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
                     <StackPanel>
                         <TextBlock Text="MASTER ANCHOR" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,0,0,6"/>
                         <ComboBox x:Name="CmbMasterTrack"

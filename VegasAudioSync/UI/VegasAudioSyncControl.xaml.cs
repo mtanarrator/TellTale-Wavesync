@@ -19,7 +19,7 @@ namespace VegasAudioSync.UI
     public partial class VegasAudioSyncControl : UserControl
     {
         private const int MaxLogLines = 2000;
-        private const string DstDisplayName = "Force audio-only placement (DST)";
+        private const string DstDisplayName = "Ignore camera clocks";
 
         private readonly Vegas _vegas;
         private readonly NativeSyncEngine _engine;
@@ -132,6 +132,13 @@ namespace VegasAudioSync.UI
             CmbClipOrder.ToolTip = dstOn
                 ? "Ignored while " + DstDisplayName + " is ON."
                 : (globalOn ? _clipOrderDefaultToolTip : "Only applies when Global matching is ON.");
+
+            if (MasterAnchorCard != null)
+            {
+                // Global matching does not need a master take. Hide the legacy
+                // selector rather than implying that an anchor competes with the graph.
+                MasterAnchorCard.Visibility = globalOn ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
 
         private CheckBox[] PreserveConflicts()
@@ -272,10 +279,10 @@ namespace VegasAudioSync.UI
             string name = ToggleTitle(toggle);
             string message =
                 DstDisplayName + " is ON.\n\n" +
-                "In this mode every clip in a source is moved by one rigid, audio-derived offset. " +
-                "The camera clock is ignored, playback rate is never changed, overlapping clips are " +
-                "reported instead of being spread onto new tracks, and dropped-frame split points are " +
-                "not applied.\n\n" +
+                "This mode bypasses Global Matching and shifts each already-organized device track " +
+                "as one rigid block using audio only. Camera timestamps are ignored, playback rate is " +
+                "never changed, overlapping clips are not split onto new tracks, and dropped-frame " +
+                "split points are not applied.\n\n" +
                 "\"" + name + "\" cannot take effect while " + DstDisplayName + " is ON.\n\n" +
                 "Turn OFF " + DstDisplayName + " and enable \"" + name + "\" anyway?";
 
@@ -1229,10 +1236,18 @@ namespace VegasAudioSync.UI
                 bool selectedOnly = ChkSelectedOnly.IsChecked == true;
                 bool includeVideo = ChkIncludeVideo.IsChecked != false;
                 bool preserveOrder = ChkPreserveOrder.IsChecked == true;
+                bool globalMatching = ChkGlobalMatching.IsChecked == true && !preserveOrder;
 
                 // A video track can only be the master if its clips are analyzed,
                 // so enable that automatically instead of silently falling back.
                 var masterChoice = (CmbMasterTrack.SelectedItem as ComboBoxItem)?.Tag as MasterChoice;
+                if (globalMatching)
+                {
+                    // Global matching uses relative audio evidence only. Do not
+                    // send a hidden master selection as an invisible pin.
+                    masterChoice = null;
+                }
+
                 if (masterChoice != null && masterChoice.IsVideo && !includeVideo)
                 {
                     includeVideo = true;
@@ -1293,7 +1308,11 @@ namespace VegasAudioSync.UI
                     AppendLog(DstDisplayName + " enabled: recorded timestamps are ignored for placement, so camera clock jumps cannot move or reorder clips; no tracks will be added.");
                 }
 
-                if (masterChoice != null && !string.IsNullOrEmpty(masterChoice.TrackId))
+                if (globalMatching)
+                {
+                    AppendLog("Reference: Global graph — relative sync decides alignment; no master anchor is used.");
+                }
+                else if (masterChoice != null && !string.IsNullOrEmpty(masterChoice.TrackId))
                 {
                     request.MasterTrackId = masterChoice.TrackId;
                     AppendLog($"Master anchor locked to {masterChoice.TrackId} (longest take on that track).");
