@@ -1,4 +1,8 @@
-# Agent Handover — TellTale WaveSync
+# Agent Handover - TellTale WaveSync
+
+> **Current plan:** [`ROADMAP.md`](ROADMAP.md) and [`ROADMAP_TRACKER.csv`](ROADMAP_TRACKER.csv)
+> (created 2026-12-07, baseline v2.0.2). The sections below are historical and stop at
+> v1.4.3; treat the roadmap as the source of truth for what happens next.
 
 ## 1. Project Overview
 **TellTale WaveSync** is a 100% free, native audio & multi-camera synchronization extension for **VEGAS Pro** (a PluralEyes alternative).
