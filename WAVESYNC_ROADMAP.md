@@ -37,18 +37,30 @@ string protocol that P1 removes.
 
 ## P0 — Tree hygiene and one honest release
 
-The tree currently carries six modified files from Dec 5 (candidate caps, weight scaling,
-lane naming, and `EnableGroupLaneMove = true`) that are in no release and no commit. Until
-that is resolved, every later step is built on an unknown base.
+The tree carried six modified files from Dec 5 (candidate caps, weight scaling, lane
+naming, and `EnableGroupLaneMove = true`) that were in no release and no commit. On
+2026-12-07 they were preserved on branch `wip/dec5-tuning` (commit `44b2333`) and `main`
+was returned to the shipped 2.0.2 behaviour plus the UI commit. `main` now matches what was
+released.
 
-**P0-1 — Decide `EnableGroupLaneMove`.** Default to `false` (as shipped in 2.0.2) until a
-host test proves grouped lane relocation preserves `TrackEventGroup` membership and does not
-move companion video. Record the decision and the test that justifies a change.
-*Exit:* commit message states the value and reason; 2.0.2 behaviour is the default.
+Two findings from that triage, both of which justify the branch-and-reset rather than a
+straight commit:
 
-**P0-2 — Commit or revert the Dec 5 work.** No mixed tree. If the tuning is worth keeping,
-it lands with a message that says what it changes and why; otherwise it is reverted.
-*Exit:* `git status --short` shows only ignored/untracked non-source files.
+- `TimelineExtractor` reintroduced a **whole-master-track fallback** for selected runs —
+  the exact behaviour 2.0.2 removed after the Pikmeir 5→22 report.
+- `EnableGroupLaneMove` was flipped back to `true` without host validation.
+
+The rest of the snapshot is real work (ambiguity filter, recorder bridges, overlap guard,
+lane naming) and is triaged in P0-7.
+
+**P0-1 — Decide `EnableGroupLaneMove`.** **Done 2026-12-07: `false`.** The shipped value is
+restored on `main`; the snapshot's `true` is not merged. It stays `false` until a host test
+proves grouped lane relocation preserves `TrackEventGroup` membership and does not move
+companion video.
+
+**P0-2 — Commit or revert the Dec 5 work.** **Done 2026-12-07.** The snapshot is preserved
+on `wip/dec5-tuning` (`44b2333`) with a message naming both regressions; `main` is clean and
+builds. Nothing is lost and nothing unreviewed ships.
 
 **P0-3 — Build provenance.** Put the git SHA (and `dirty` flag) into the assembly
 informational version and print it next to the engine version in the status line.
@@ -67,11 +79,20 @@ v2.0.0 release. Align product page, website card, and README with the current ve
 **P0-6 — Write the open decisions down.** The four below, before P1 starts.
 *Exit:* this file's decision log updated with answers and dates.
 
+**P0-7 — Triage `wip/dec5-tuning` into keep/drop.** Classify every hunk rather than merging
+the branch wholesale. Known-good candidates: the lane naming/reuse cluster (fixes duplicate
+`Video (Sync Lane 2)` names and stops Sync Lanes inheriting Mute/Solo), the per-(source,
+track) overlap guard, and the unaligned diagnostics. The pipeline work overlaps P2 and must
+be reconciled there, not applied twice. The extractor fallback and the group-move flag are
+dropped.
+*Exit:* each hunk has a keep/drop note; keeps land as small reviewed commits with tests.
+*Release:* 2.1.0.
+
 ### Open decisions
 
 | ID | Question | Recommendation | Needs |
 |---|---|---|---|
-| D1 | `EnableGroupLaneMove`: on or off? | **off** until host-verified | one VEGAS test with a grouped A/V clip |
+| D1 | `EnableGroupLaneMove`: on or off? | **answered: off** (2026-12-07) | done — `main` is `false`; snapshot is `true` on `wip/dec5-tuning` |
 | D2 | Low-margin match: refuse or move with warning? | **refuse**, report `ambiguous` | agreement that unaligned is acceptable UX |
 | D3 | 2.0.3 as a separate release, or fold into 2.1.0? | separate; it is 1 hour and stops the bleeding | release slot |
 | D4 | Pricing experiment in P5? | yes, 30 days, $9 suggested | decision to test revenue at all |
