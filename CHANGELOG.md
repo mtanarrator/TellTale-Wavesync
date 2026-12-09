@@ -7,7 +7,7 @@
 - **Logs that survive closing VEGAS:** every run is saved under `%LOCALAPPDATA%\TellTale\WaveSync\`, rolling daily, capped at 2 MB per file, kept for a week. **Open Logs** opens the folder.
 - **Better sync on music-heavy long-form projects:** the matcher now compares the three most likely alignments, prefers the strongest shared audio, and refuses a match when two are too close to call. Audio evidence outweighs camera timestamps, and recorder filenames such as `260815_0810S34` are no longer read as a clock time.
 - **Simpler panel:** Organize and Inspect at the top, everyday options together, edge-case tools in Advanced. "Force audio-only placement (DST)" is now "Ignore camera clocks".
-- **Organize Tracks by Device:** total runtime per device, optional removal of empty original tracks, optional start at 0:00, and a dialog that opens in front of VEGAS.
+- **Organize Tracks by Device:** total runtime per device, optional removal of empty original tracks (off by default), optional start at 0:00, and a dialog that opens in front of VEGAS.
 - **Grouped Sync Lanes:** linked camera video and audio move together into a matching Sync Lane.
 - **Selected scope unchanged:** selected clips still mean exactly those events.
 - **Docs and assets:** README, release notes and installers updated to 2.0.3.

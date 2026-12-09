@@ -30,7 +30,7 @@ Every sync now saves a log automatically. Click **Open Logs** next to the Activi
 Organize and Inspect at the top, the everyday choices together, and the occasional tools folded into **Advanced**. "Force audio-only placement (DST)" is now **"Ignore camera clocks"**.
 
 ### Organize Tracks by Device
-Shows total runtime per device, optionally removes empty original tracks (on by default), can start each device at 0:00, and opens in front of VEGAS instead of behind it.
+Shows total runtime per device, can optionally remove empty original tracks (off by default), can start each device at 0:00, and opens in front of VEGAS instead of behind it.
 
 ### Grouped Sync Lanes
 When a camera's video and its audio are linked, they now move together into a matching Sync Lane instead of being split.
