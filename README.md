@@ -187,8 +187,10 @@ Targets **.NET Framework 4.8** (x64). The build copies `telltale_sync_core.dll` 
 # Inno Setup 6
 ISCC.exe Installer\TellTaleWaveSync_Installer.iss
 
-# WiX v4
-wix build Installer\TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Installer\Output\TellTale_WaveSync_Setup_v2.0.3.msi
+# WiX v4 (run from the Installer folder: the .wxs paths are relative to it)
+cd Installer
+wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.3.msi
+cd ..
 ```
 
 ---
