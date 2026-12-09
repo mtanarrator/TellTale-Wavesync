@@ -154,8 +154,6 @@ Run **Organize Tracks by Device/Folder** first, then **Sync**. Keep Global match
 | `TestHarness/` | Standalone verifier — `--longtest`, `--ordertest`, `--grouptest`, `--lanetest`, `--canceltest` |
 | `LICENSE` / `NOTICE` | Apache License 2.0 and attribution |
 | `CHANGELOG.md` | Full release history (v1.0 → v2.0.3) |
-| `WAVESYNC_ROADMAP.md` | Architecture, matching and test-seam plan with gates and non-goals |
-| `WAVESYNC_ROADMAP_TRACKER.csv` | Item-level tracker: status, dependencies, estimates, evidence |
 | `RELEASE_NOTES_v2.0.3.md` | GitHub release body for locked references, clock inspector, logs and music sync |
 | `RELEASE_NOTES_v2.0.0.md` | GitHub release body for global matching and trustworthy metadata |
 | `RELEASE_NOTES_v1.4.3.md` | GitHub release body and install notes |

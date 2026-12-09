@@ -6,6 +6,10 @@ TestHarness/obj/
 Installer/Output/
 # Parked diagnostics: synthetic music fixtures, not part of the build.
 _fixtures/
+# Internal documents stay local and are never published.
+*.docx
+_archive/
+discord-server-setup.md
 *.exe
 *.msi
 *.wixpdb
