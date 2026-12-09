@@ -11,13 +11,13 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 
 | | |
 | :--- | :--- |
-| **Latest release** | [v2.0.3](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
-| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.3.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.3/TellTale_WaveSync_Setup_v2.0.3.exe) |
-| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.3.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.3/TellTale_WaveSync_Setup_v2.0.3.msi) |
+| **Latest release** | [v2.0.4](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
+| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.4.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.4/TellTale_WaveSync_Setup_v2.0.4.exe) |
+| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.4.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.4/TellTale_WaveSync_Setup_v2.0.4.msi) |
 | **Checksums** | [SHA256SUMS.txt](SHA256SUMS.txt) |
-| **Release notes** | [RELEASE_NOTES_v2.0.3.md](RELEASE_NOTES_v2.0.3.md) |
+| **Release notes** | [RELEASE_NOTES_v2.0.4.md](RELEASE_NOTES_v2.0.4.md) |
 
-> The v2.0.3 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+> The v2.0.4 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
 
 ---
 
@@ -52,10 +52,10 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 ## Installation
 
 ### Option 1: Windows Installer (Recommended)
-Download and run **`TellTale_WaveSync_Setup_v2.0.3.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
+Download and run **`TellTale_WaveSync_Setup_v2.0.4.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
 
 ### Option 2: Windows MSI
-Download and run **`TellTale_WaveSync_Setup_v2.0.3.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
+Download and run **`TellTale_WaveSync_Setup_v2.0.4.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
 
 > **Note:** the MSI currently targets **VEGAS Pro 2027** only. Use the EXE installer if you need VEGAS 19–22 as well.
 
@@ -153,9 +153,9 @@ Run **Organize Tracks by Device/Folder** first, then **Sync**. Keep Global match
 | `Installer/` | Inno Setup (`TellTaleWaveSync_Installer.iss`) and WiX v4 MSI (`TellTaleWaveSync.wxs`) sources |
 | `TestHarness/` | Standalone verifier — `--longtest`, `--ordertest`, `--grouptest`, `--lanetest`, `--canceltest` |
 | `LICENSE` / `NOTICE` | Apache License 2.0 and attribution |
-| `CHANGELOG.md` | Full release history (v1.0 → v2.0.3) |
-| `RELEASE_NOTES_v2.0.3.md` | GitHub release body for locked references, clock inspector, logs and music sync |
-| `SHA256SUMS.txt` | Checksums for the v2.0.3 installers |
+| `CHANGELOG.md` | Full release history (v1.0 - v2.0.4) |
+| `RELEASE_NOTES_v2.0.4.md` | GitHub release body for publisher metadata and the security policy |
+| `SHA256SUMS.txt` | Checksums for the v2.0.4 installers |
 | `TellTale_WaveSync_Presentation.html` | Offline fullscreen presentation deck |
 | `telltale_wavesync_screenshot.png` | Offscreen-rendered UI screenshot |
 | `TellTale_WaveSync_YouTube_Thumbnail.png` | 1280×720 showcase thumbnail |
@@ -185,7 +185,7 @@ ISCC.exe Installer\TellTaleWaveSync_Installer.iss
 
 # WiX v4 (run from the Installer folder: the .wxs paths are relative to it)
 cd Installer
-wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.3.msi
+wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.4.msi
 cd ..
 ```
 

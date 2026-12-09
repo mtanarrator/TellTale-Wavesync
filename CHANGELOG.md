@@ -1,5 +1,11 @@
 # TellTale WaveSync - Change Summary
 
+## v2.0.4 - Publisher metadata
+
+- **Both DLLs now identify their publisher:** company `TellTale FX`, product `TellTale WaveSync`, description, version and copyright. The C# DLL previously reported its own filename; the native engine had no version resource at all.
+- **`SECURITY.md` added:** private vulnerability reporting and download verification.
+- **No functional change.** Same engine ABI, same settings, 124 Rust tests pass.
+
 ## v2.0.3 - Locked reference, clock inspector, saved logs, better music sync
 
 - **Lock a reference track in Global Matching:** the master selector now works in global mode. Leave it on Auto and every track can move; pick a track and its clips stay put while the rest align to it. Clips that would land before 0:00 are left in place with an explanation.

@@ -2,8 +2,8 @@
 name = "vegas_sync_core"
 version = "0.2.1"
 edition = "2021"
-authors = ["Antigravity Audio Sync Engine"]
-description = "High-Performance Native Audio Synchronization Core for VEGAS Pro"
+authors = ["Mohamed Anis (TellTale FX)"]
+description = "WaveSync native audio synchronization engine for VEGAS Pro"
 
 [lib]
 name = "telltale_sync_core"
@@ -20,6 +20,9 @@ symphonia = { version = "0.5", features = ["all"] }
 rubato = "0.15"
 rustfft = "6.2"
 realfft = "3.3"
+
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"
 
 [profile.release]
 opt-level = 3
