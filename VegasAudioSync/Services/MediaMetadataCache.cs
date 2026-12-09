@@ -49,12 +49,15 @@ namespace VegasAudioSync.Services
         private static string _probeArgument;
         private static string _probePath;
 
+        // 6-digit HHMMSS or 4-digit HHMM. A 4-digit group must not be immediately
+        // followed by a letter (e.g. Tascam's YYMMDD_NNNNS34 take counter + channel
+        // suffix is a sequential file number, not an HHMM clock time).
         private static readonly Regex FilenameTimestamp8 = new Regex(
-            @"(?<!\d)(\d{8})[ _\-](\d{6}|\d{4})(?!\d)",
+            @"(?<!\d)(\d{8})[ _\-](\d{6}(?!\d)|\d{4}(?![A-Za-z\d]))",
             RegexOptions.CultureInvariant);
 
         private static readonly Regex FilenameTimestamp6 = new Regex(
-            @"(?<!\d)(\d{6})[ _\-](\d{6}|\d{4})(?!\d)",
+            @"(?<!\d)(\d{6})[ _\-](\d{6}(?!\d)|\d{4}(?![A-Za-z\d]))",
             RegexOptions.CultureInvariant);
 
         public static string CachePath

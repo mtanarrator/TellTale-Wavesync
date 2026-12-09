@@ -1,5 +1,17 @@
 # TellTale WaveSync - Change Summary
 
+## v2.0.3 - Locked reference, clock inspector, saved logs, better music sync
+
+- **Lock a reference track in Global Matching:** the master selector now works in global mode. Leave it on Auto and every track can move; pick a track and its clips stay put while the rest align to it. Clips that would land before 0:00 are left in place with an explanation.
+- **Timeline Clock Inspector:** a read-only summary of every camera and recorder - clip count, clock source, first and last timestamp, span, and which device started first.
+- **Logs that survive closing VEGAS:** every run is saved under `%LOCALAPPDATA%\TellTale\WaveSync\`, rolling daily, capped at 2 MB per file, kept for a week. **Open Logs** opens the folder.
+- **Better sync on music-heavy long-form projects:** the matcher now compares the three most likely alignments, prefers the strongest shared audio, and refuses a match when two are too close to call. Audio evidence outweighs camera timestamps, and recorder filenames such as `260815_0810S34` are no longer read as a clock time.
+- **Simpler panel:** Organize and Inspect at the top, everyday options together, edge-case tools in Advanced. "Force audio-only placement (DST)" is now "Ignore camera clocks".
+- **Organize Tracks by Device:** total runtime per device, optional removal of empty original tracks, optional start at 0:00, and a dialog that opens in front of VEGAS.
+- **Grouped Sync Lanes:** linked camera video and audio move together into a matching Sync Lane.
+- **Selected scope unchanged:** selected clips still mean exactly those events.
+- **Docs and assets:** README, release notes and installers updated to 2.0.3.
+
 ## v2.0.2 - Selected scope and track safety
 
 - **Selected clips mean selected events:** a selected track no longer marks every event on it as selected. This fixes the report where 5 selected events expanded to 22 groups; track selection is now a fallback only when no individual events are selected.
@@ -88,7 +100,7 @@
 ## Capacity & Performance
 
 - **Built for 1,000+ camera clips on one timeline.** Events are analyzed in small parallel batches (max 4 workers), and every decoded buffer is released as soon as its event is resolved, so memory stays flat instead of growing with the project size.
-- **Validated on a real wedding project:** 174 video events (167 Sony FX3 + 7 Sony AX100) plus 3 audio recorders, aligned against a **9 h 21 m** master recording in about **30 seconds**.
+- **Validated on a real 9-hour event project:** 174 video events (167 Sony FX3 + 7 Sony AX100) plus 3 audio recorders, aligned against a **9 h 21 m** master recording in about **30 seconds**.
 - **Long takes never sit in RAM.** Anything over 5 minutes is streamed into a compact 125 Hz energy envelope (~4 MB per 2 hours of audio); only 30–600 s windows are ever materialized for sample-accurate refinement.
 - **Crossfade lane planner stress-tested** with 400 overlapping intervals, correctly producing the minimum possible number of lanes.
 
@@ -118,7 +130,7 @@
 - Lane moves are verified (`ev.Track.Index`), capped, and happen inside the same **UndoBlock** — one Ctrl+Z reverts the moves and the added lanes.
 - Video-track clips are now analyzed through their embedded scratch audio (optional toggle).
 
-## Long-Take / Wedding Workflow
+## Long-Take / Long-Form Workflow
 
 - Whole-take handling: long recorder takes are moved as a single event and keep their full length.
 - Master analysis ceiling raised to 12 hours (a 9 h 21 m take is now fully covered).

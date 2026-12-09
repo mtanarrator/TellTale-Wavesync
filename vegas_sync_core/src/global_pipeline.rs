@@ -75,17 +75,21 @@ pub(crate) const MAX_GLOBAL_EVENTS: usize = 400;
 pub(crate) const MAX_GLOBAL_MEMORY_BYTES: usize = 512 * 1024 * 1024;
 
 /// Per-event candidate cap after cheap envelope scoring.
-const MAX_CANDIDATES_PER_EVENT: usize = 8;
+const MAX_CANDIDATES_PER_EVENT: usize = 12;
 
 /// Per-event cap before the cheap envelope scan, ranked by time proximity.
-const PRESCAN_PER_EVENT: usize = 16;
+const PRESCAN_PER_EVENT: usize = 24;
 
 /// Number of longest takes reserved as candidate hubs for every event.
 const HUB_SLOTS: usize = 2;
 
-/// One longest take per device is bridged unconditionally so a device whose
-/// timeline and clock sit outside every other device can still link by audio.
-const SOURCE_BRIDGE_SLOTS: usize = 8;
+/// Longest takes per device (plus long dedicated audio-only recorder takes)
+/// bridged unconditionally so multi-file Tascam/Zoom recorders outside the
+/// camera timeline window still link by audio.
+const SOURCE_BRIDGE_SLOTS: usize = 24;
+
+/// Minimum duration for an additional audio-only recorder take to be bridged.
+const RECORDER_BRIDGE_MIN_SECONDS: f64 = 30.0;
 
 /// Current timeline spans closer than this are temporally plausible.
 const TIMELINE_WINDOW_SECONDS: f64 = 5.0 * 60.0;
@@ -108,8 +112,12 @@ const PRIOR_WEIGHT: f64 = 0.02;
 /// Stronger prior for a user-selected master track: it pins the gauge only.
 const MASTER_PIN_WEIGHT: f64 = 2.0;
 
-const SEQUENCE_TRUSTED_WEIGHT: f64 = 3.0;
-const SEQUENCE_UNTRUSTED_WEIGHT: f64 = 0.5;
+/// Scale applied to acoustic cross-correlation weights so millisecond-accurate
+/// audio matches always dominate integer-second container/clock metadata.
+const AUDIO_WEIGHT_SCALE: f64 = 10.0;
+
+const SEQUENCE_TRUSTED_WEIGHT: f64 = 0.25;
+const SEQUENCE_UNTRUSTED_WEIGHT: f64 = 0.05;
 
 /// Sequence offsets beyond this are treated as bad metadata, not as a real gap.
 const MAX_ABS_SEQUENCE_OFFSET: f64 = 12.0 * 3600.0;
@@ -123,6 +131,16 @@ const MOVED_EPSILON: f64 = 0.001;
 /// Same-file pairs below these magnitudes carry no information (duplicates).
 const DUPLICATE_LAG_EPSILON: f64 = 0.05;
 const DUPLICATE_OFFSET_EPSILON: f64 = 0.05;
+
+/// Accepts an audio pair only when both GCC-PHAT confidence and envelope NCC
+/// clear their thresholds (GCC-PHAT confidence alone can saturate at 100% on
+/// unrelated periodic/ambient audio).
+pub(crate) fn audio_edge_acceptable(confidence: f64, ncc: f64) -> bool {
+    confidence.is_finite()
+        && ncc.is_finite()
+        && confidence >= EDGE_MIN_CONFIDENCE
+        && ncc >= EDGE_MIN_NCC
+}
 
 /// One accepted audio measurement between two events.
 #[derive(Debug, Clone)]
@@ -172,6 +190,7 @@ pub(crate) struct Plan {
     pub(crate) audio_edges: usize,
     pub(crate) sequence_edges: usize,
     pub(crate) pin: Option<usize>,
+    pub(crate) locked_nodes: Vec<bool>,
 }
 
 fn is_broll(ev: &EventDescriptor) -> bool {
@@ -399,6 +418,99 @@ fn parse_clip_order(raw: &str, warnings: &mut Vec<String>) -> SequenceMode {
     SequenceMode::Auto
 }
 
+/// Filters out ambiguous audio edges where a clip matches multiple takes of
+/// the same other device with nearly identical NCC (the signature of repetitive
+/// music/ambient audio rather than a unique acoustic match).
+fn filter_ambiguous_device_edges(
+    events: &[EventDescriptor],
+    audio: &[AudioEvidence],
+) -> Vec<AudioEvidence> {
+    const DISTINCTIVE_MARGIN: f64 = 0.12;
+    const HIGH_NCC_BYPASS: f64 = 0.65;
+
+    let n = events.len();
+    // Map (node, other_device_key) -> list of (edge_idx, ncc)
+    let mut by_node_device: HashMap<(usize, &str), Vec<(usize, f64)>> = HashMap::new();
+    for (idx, edge) in audio.iter().enumerate() {
+        if edge.from >= n || edge.to >= n || edge.from == edge.to {
+            continue;
+        }
+        let key_from = events[edge.from].source_key.as_deref().unwrap_or("").trim();
+        let key_to = events[edge.to].source_key.as_deref().unwrap_or("").trim();
+        if !key_to.is_empty() && key_to != key_from {
+            by_node_device
+                .entry((edge.from, key_to))
+                .or_default()
+                .push((idx, edge.ncc));
+        }
+        if !key_from.is_empty() && key_from != key_to {
+            by_node_device
+                .entry((edge.to, key_from))
+                .or_default()
+                .push((idx, edge.ncc));
+        }
+    }
+
+    let mut dropped = vec![false; audio.len()];
+
+    // A single device on one track cannot simultaneously record two different
+    // media files; drop same-device, same-track audio edges between distinct files.
+    for (idx, edge) in audio.iter().enumerate() {
+        if edge.from >= n || edge.to >= n || edge.from == edge.to {
+            continue;
+        }
+        let key_from = events[edge.from].source_key.as_deref().unwrap_or("").trim();
+        let key_to = events[edge.to].source_key.as_deref().unwrap_or("").trim();
+        if !key_from.is_empty()
+            && key_from == key_to
+            && events[edge.from].track_id == events[edge.to].track_id
+            && normalized_path(&events[edge.from].file_path)
+                != normalized_path(&events[edge.to].file_path)
+        {
+            dropped[idx] = true;
+        }
+    }
+
+    for ((node, _device), mut matches) in by_node_device {
+        if matches.len() < 2 {
+            continue;
+        }
+        matches.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal).then_with(|| a.0.cmp(&b.0)));
+        let best_ncc = matches[0].1;
+        let second_ncc = matches[1].1;
+        let short_clip = events[node].timeline_length_seconds < 60.0;
+        let ambiguous = best_ncc < HIGH_NCC_BYPASS && (best_ncc - second_ncc) < DISTINCTIVE_MARGIN;
+
+        if ambiguous && short_clip {
+            for (edge_idx, _) in matches {
+                dropped[edge_idx] = true;
+            }
+        } else if short_clip {
+            // A short clip cannot physically span multiple takes of the same
+            // device; keep only the clear winner.
+            for (edge_idx, _) in matches.into_iter().skip(1) {
+                dropped[edge_idx] = true;
+            }
+        } else {
+            // For a long clip with a clear winner, drop weak runner-up edges
+            // to other takes of the same device (typical false-positive bridges
+            // on repetitive music that would otherwise stack separate takes).
+            for (edge_idx, ncc) in matches.into_iter().skip(1) {
+                if best_ncc - ncc >= DISTINCTIVE_MARGIN {
+                    dropped[edge_idx] = true;
+                }
+            }
+        }
+    }
+
+    audio
+        .iter()
+        .enumerate()
+        .filter(|(idx, _)| !dropped[*idx])
+        .map(|(_, edge)| edge.clone())
+        .collect()
+}
+
 /// Builds the solver graph. Pure except for the clip-order warning, so it is
 /// unit-tested directly (see the tests module).
 pub(crate) fn build_plan(
@@ -424,9 +536,14 @@ pub(crate) fn build_plan(
         })
         .collect();
 
+    // Drop ambiguous edges where a clip matches multiple takes of the same
+    // other device with nearly identical NCC (e.g. short clips matching
+    // repetitive wedding music across many takes of one recorder).
+    let filtered_audio = filter_ambiguous_device_edges(events, audio);
+
     // Strongest audio measurements first so the B-roll single-edge rule keeps
     // the best available link rather than an arbitrary one.
-    let mut sorted_audio = audio.to_vec();
+    let mut sorted_audio = filtered_audio;
     sorted_audio.sort_by(|a, b| {
         b.weight()
             .partial_cmp(&a.weight())
@@ -471,7 +588,7 @@ pub(crate) fn build_plan(
             from: edge.from,
             to: edge.to,
             offset_seconds: edge.offset_seconds,
-            weight: edge.weight(),
+            weight: edge.weight() * AUDIO_WEIGHT_SCALE,
             kind: ConstraintKind::Audio,
         });
         accepted_audio.push(edge);
@@ -523,6 +640,7 @@ pub(crate) fn build_plan(
         audio_edges,
         sequence_edges,
         pin,
+        locked_nodes: vec![false; n],
     }
 }
 
@@ -541,6 +659,30 @@ pub(crate) fn solve_positions(events: &[EventDescriptor], plan: &mut Plan) -> So
         if component < n {
             sizes[component] += 1;
         }
+    }
+
+    let any_locked = plan.locked_nodes.iter().any(|&l| l);
+    if any_locked {
+        let mut comp_has_locked = vec![false; n];
+        for (idx, &locked) in plan.locked_nodes.iter().enumerate() {
+            if locked {
+                let c = probe.component.get(idx).copied().unwrap_or(idx);
+                if c < comp_has_locked.len() {
+                    comp_has_locked[c] = true;
+                }
+            }
+        }
+        for (index, node) in plan.nodes.iter_mut().enumerate() {
+            let c = probe.component.get(index).copied().unwrap_or(index);
+            if plan.locked_nodes.get(index).copied().unwrap_or(false) {
+                node.prior_offset = Some(events[index].timeline_start_seconds);
+                node.prior_weight = 1000.0;
+            } else if comp_has_locked.get(c).copied().unwrap_or(false) {
+                node.prior_offset = None;
+                node.prior_weight = 0.0;
+            }
+        }
+        return global_solver::solve(&plan.nodes, &plan.constraints, HUBER_DELTA);
     }
 
     let pin = plan.pin;
@@ -859,52 +1001,60 @@ fn sequence_links(
             }
         }
 
-        for window in deduped.windows(2) {
-            let (from, from_value, from_basis) = window[0];
-            let (to, to_value, to_basis) = window[1];
-            let timeline_offset =
-                events[to].timeline_start_seconds - events[from].timeline_start_seconds;
+        // Link each clip from the nearest preceding non-B-roll clip so a short
+        // B-roll take in the middle of a device's recordings never breaks the
+        // sequence chain between normal takes.
+        let mut last_anchor: Option<(usize, f64, &'static str)> = None;
+        for &entry in &deduped {
+            let (to, to_value, to_basis) = entry;
+            if let Some((from, from_value, from_basis)) = last_anchor {
+                let timeline_offset =
+                    events[to].timeline_start_seconds - events[from].timeline_start_seconds;
 
-            let mut offset = timeline_offset;
-            let mut weight = SEQUENCE_UNTRUSTED_WEIGHT;
+                let mut offset = timeline_offset;
+                let mut weight = SEQUENCE_UNTRUSTED_WEIGHT;
 
-            if compressed.is_none() {
-                let same_basis = from_basis == to_basis && from_basis != "timeline";
-                let order_allowed = same_basis
-                    && (from_basis == "timecode"
-                        || (infos.get(from).map(|i| i.trusted).unwrap_or(false)
-                            && infos.get(to).map(|i| i.trusted).unwrap_or(false)));
+                if compressed.is_none() {
+                    let same_basis = from_basis == to_basis && from_basis != "timeline";
+                    let order_allowed = same_basis
+                        && (from_basis == "timecode"
+                            || (infos.get(from).map(|i| i.trusted).unwrap_or(false)
+                                && infos.get(to).map(|i| i.trusted).unwrap_or(false)));
 
-                if order_allowed {
-                    // Order values are media timestamps (t0); solver nodes are
-                    // event starts, so the trimmed media lead-in must be added.
-                    let from_lead =
-                        events[from].media_start_seconds / playback_rate_or_one(&events[from]);
-                    let to_lead =
-                        events[to].media_start_seconds / playback_rate_or_one(&events[to]);
-                    offset = (to_value - from_value) + to_lead - from_lead;
-                    weight = SEQUENCE_TRUSTED_WEIGHT;
-                }
+                    if order_allowed {
+                        // Order values are media timestamps (t0); solver nodes are
+                        // event starts, so the trimmed media lead-in must be added.
+                        let from_lead =
+                            events[from].media_start_seconds / playback_rate_or_one(&events[from]);
+                        let to_lead =
+                            events[to].media_start_seconds / playback_rate_or_one(&events[to]);
+                        offset = (to_value - from_value) + to_lead - from_lead;
+                        weight = SEQUENCE_TRUSTED_WEIGHT;
+                    }
 
-                if offset.abs() > MAX_ABS_SEQUENCE_OFFSET {
-                    offset = timeline_offset;
-                    weight = SEQUENCE_UNTRUSTED_WEIGHT;
-                    if absurd_warnings < 3 {
-                        warnings.push(format!(
-                            "Global matching: implausible {} gap ({:.0}s) between '{}' and '{}'; using the current timeline gap.",
-                            from_basis, to_value - from_value, events[from].event_id, events[to].event_id
-                        ));
-                        absurd_warnings += 1;
+                    if offset.abs() > MAX_ABS_SEQUENCE_OFFSET {
+                        offset = timeline_offset;
+                        weight = SEQUENCE_UNTRUSTED_WEIGHT;
+                        if absurd_warnings < 3 {
+                            warnings.push(format!(
+                                "Global matching: implausible {} gap ({:.0}s) between '{}' and '{}'; using the current timeline gap.",
+                                from_basis, to_value - from_value, events[from].event_id, events[to].event_id
+                            ));
+                            absurd_warnings += 1;
+                        }
                     }
                 }
-            }
 
-            links.push(SequenceLink {
-                from,
-                to,
-                offset_seconds: offset,
-                weight,
-            });
+                links.push(SequenceLink {
+                    from,
+                    to,
+                    offset_seconds: offset,
+                    weight,
+                });
+            }
+            if !is_broll(&events[to]) {
+                last_anchor = Some(entry);
+            }
         }
     }
 
@@ -1051,7 +1201,8 @@ pub(crate) fn build_results(
             }
         }
     }
-    let shift = if min_position.is_finite() && min_position < -MOVED_EPSILON {
+    let any_locked = plan.locked_nodes.iter().any(|&l| l);
+    let shift = if !any_locked && min_position.is_finite() && min_position < -MOVED_EPSILON {
         -min_position
     } else {
         0.0
@@ -1060,6 +1211,25 @@ pub(crate) fn build_results(
     let mut results = Vec::with_capacity(n);
     for (index, event) in events.iter().enumerate() {
         let original = event.timeline_start_seconds;
+        let is_locked = plan.locked_nodes.get(index).copied().unwrap_or(false);
+        if is_locked {
+            results.push(EventSyncResult {
+                event_id: event.event_id.clone(),
+                track_id: event.track_id.clone(),
+                original_start_seconds: original,
+                resolved_start_seconds: original,
+                delta_seconds: 0.0,
+                drift_ppm: 0.0,
+                playback_rate: 1.0,
+                confidence: 1.0,
+                is_aligned: true,
+                notes: Some("Locked reference track (kept in place)".to_string()),
+                split_points_seconds: Vec::new(),
+                split_points: Vec::new(),
+            });
+            continue;
+        }
+
         let info = infos.get(index).copied().unwrap_or(TimeInfo::NONE);
         let has_usable_time = info.order_seconds.is_some() || info.epoch_seconds.is_some();
         let broll = is_broll(event);
@@ -1075,6 +1245,26 @@ pub(crate) fn build_results(
         } else {
             solved_position
         };
+        if any_locked && positioned[index] && resolved < -MOVED_EPSILON {
+            results.push(EventSyncResult {
+                event_id: event.event_id.clone(),
+                track_id: event.track_id.clone(),
+                original_start_seconds: original,
+                resolved_start_seconds: original,
+                delta_seconds: 0.0,
+                drift_ppm: 0.0,
+                playback_rate: 1.0,
+                confidence: 0.0,
+                is_aligned: false,
+                notes: Some(format!(
+                    "Refused: falls {:.1}s before 0:00 relative to the locked reference track (move the locked track right on the timeline to make room).",
+                    -resolved
+                )),
+                split_points_seconds: Vec::new(),
+                split_points: Vec::new(),
+            });
+            continue;
+        }
         let delta = resolved - original;
         let in_audio_component = solved
             .component_has_audio
@@ -1193,16 +1383,20 @@ pub(crate) fn build_results(
         });
     }
 
-    // Safety net: a device whose clips would end up overlapping heavily after
-    // placement is not trustworthy. Leave that device exactly where the editor
-    // put it instead of scattering takes across the timeline (and forcing the
-    // host to create dozens of extra lanes).
-    let mut device_groups: HashMap<&str, Vec<usize>> = HashMap::new();
+    // Safety net: a device whose clips on the SAME track would end up
+    // overlapping heavily after placement is not trustworthy. Group by
+    // (source_key, track_id) so legitimate multi-track / safety-track recorder
+    // files (e.g. Tascam ch1-2 on Track 3 + ch3-4 on Track 4) are never
+    // mistakenly reverted.
+    let mut device_groups: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
     for (index, event) in events.iter().enumerate() {
         if let Some(key) = event.source_key.as_deref() {
             let key = key.trim();
             if !key.is_empty() {
-                device_groups.entry(key).or_default().push(index);
+                device_groups
+                    .entry((key, event.track_id.as_str()))
+                    .or_default()
+                    .push(index);
             }
         }
     }
@@ -1215,15 +1409,30 @@ pub(crate) fn build_results(
         .map(|event| event.timeline_start_seconds)
         .collect();
     for members in device_groups.values() {
-        if members.len() < 3 {
+        // Ignore short B-roll clips when deciding if a device collapsed into
+        // heavy overlap: B-roll overlaps must never revert a camera's long takes.
+        let non_broll: Vec<usize> = members
+            .iter()
+            .copied()
+            .filter(|&index| !is_broll(&events[index]))
+            .collect();
+        if non_broll.len() < 3 {
             continue;
         }
-        let original_bad = bad_overlap_pairs(events, &original_positions, members);
-        let solved_bad = bad_overlap_pairs(events, &resolved_positions, members);
-        if solved_bad < original_bad + 2 || solved_bad * 2 < members.len() {
+        let original_bad = bad_overlap_pairs(events, &original_positions, &non_broll);
+        let solved_bad = bad_overlap_pairs(events, &resolved_positions, &non_broll);
+        if solved_bad < original_bad + 2 || solved_bad * 2 < non_broll.len() {
             continue;
         }
         for &index in members {
+            // Never revert clips backed by a strong audio match (NCC >= 0.40).
+            let best_ncc = best_audio
+                .get(index)
+                .and_then(|edge| edge.map(|e| e.ncc))
+                .unwrap_or(0.0);
+            if best_ncc >= 0.40 {
+                continue;
+            }
             let original = original_positions[index];
             if (results[index].resolved_start_seconds - original).abs() <= MOVED_EPSILON {
                 continue;
@@ -1439,37 +1648,58 @@ pub(crate) fn run_global(
     let workers = rayon::current_num_threads().clamp(1, 4);
     let total_pairs = refine.len().max(1);
     let mut audio: Vec<AudioEvidence> = Vec::new();
+    let mut best_rejected: Vec<Option<(f64, f64)>> = vec![None; n];
+    let mut pair_count: Vec<usize> = vec![0; n];
     let mut done = 0usize;
 
+    enum PairOutcome {
+        Accepted(AudioEvidence),
+        Rejected { from: usize, to: usize, confidence: f64, ncc: f64 },
+        Skipped { from: usize, to: usize },
+    }
+
     for chunk in refine.chunks(workers) {
-        let outcomes: Vec<AudioEvidence> = chunk
+        let outcomes: Vec<PairOutcome> = chunk
             .par_iter()
-            .filter_map(|&(from, to, coarse)| {
+            .map(|&(from, to, coarse)| {
                 let forced = same_source.contains(&(from, to))
                     || hubs.contains(&from)
                     || hubs.contains(&to)
                     || bridges.contains(&from)
                     || bridges.contains(&to);
                 if coarse < COARSE_ACCEPT && !forced {
-                    return None;
+                    return PairOutcome::Rejected {
+                        from,
+                        to,
+                        confidence: 0.0,
+                        ncc: coarse,
+                    };
                 }
-                let a = prepared.get(from)?.as_ref()?;
-                let b = prepared.get(to)?.as_ref()?;
+                let Some(a) = prepared.get(from).and_then(|p| p.as_ref()) else {
+                    return PairOutcome::Skipped { from, to };
+                };
+                let Some(b) = prepared.get(to).and_then(|p| p.as_ref()) else {
+                    return PairOutcome::Skipped { from, to };
+                };
                 if a.envelope.len() < 2 || b.envelope.len() < 2 {
-                    return None;
+                    return PairOutcome::Skipped { from, to };
                 }
 
-                let pair = analyze_pair(a, b, request, target_rate, &gcc).ok()?;
-                if !pair.confidence.is_finite() || pair.confidence < EDGE_MIN_CONFIDENCE {
-                    return None;
-                }
+                let Ok(pair) = analyze_pair(a, b, request, target_rate, &gcc) else {
+                    return PairOutcome::Skipped { from, to };
+                };
                 let ncc = if a.is_synthetic || b.is_synthetic {
                     1.0
                 } else {
                     pair.ncc_score
                 };
-                if !ncc.is_finite() || ncc < EDGE_MIN_NCC || !pair.lag_seconds.is_finite() {
-                    return None;
+                if !audio_edge_acceptable(pair.confidence, ncc) || !pair.lag_seconds.is_finite() {
+                    return PairOutcome::Rejected {
+                        from,
+                        to,
+                        confidence: if pair.confidence.is_finite() { pair.confidence } else { 0.0 },
+                        ncc: if ncc.is_finite() { ncc } else { 0.0 },
+                    };
                 }
 
                 // Same T0 conversion as `engine::analyze_event`, expressed in
@@ -1480,7 +1710,7 @@ pub(crate) fn run_global(
                 let lead_to = (b.span_start_media - b.event.media_start_seconds) / rate_to;
                 let offset = lead_from - lead_to + pair.lag_seconds / rate_to;
                 if !offset.is_finite() {
-                    return None;
+                    return PairOutcome::Skipped { from, to };
                 }
 
                 // Duplicate camera-audio events (same file, same span) would
@@ -1489,10 +1719,10 @@ pub(crate) fn run_global(
                     && pair.lag_seconds.abs() < DUPLICATE_LAG_EPSILON
                     && offset.abs() < DUPLICATE_OFFSET_EPSILON
                 {
-                    return None;
+                    return PairOutcome::Skipped { from, to };
                 }
 
-                Some(AudioEvidence {
+                PairOutcome::Accepted(AudioEvidence {
                     from,
                     to,
                     offset_seconds: offset,
@@ -1504,7 +1734,31 @@ pub(crate) fn run_global(
             })
             .collect();
 
-        audio.extend(outcomes);
+        for outcome in outcomes {
+            match outcome {
+                PairOutcome::Accepted(ev) => {
+                    pair_count[ev.from] += 1;
+                    pair_count[ev.to] += 1;
+                    audio.push(ev);
+                }
+                PairOutcome::Rejected { from, to, confidence, ncc } => {
+                    pair_count[from] += 1;
+                    pair_count[to] += 1;
+                    for node in [from, to] {
+                        let better = best_rejected[node]
+                            .map(|(c, r)| (confidence * ncc) > (c * r) || (confidence > c && r <= 0.0))
+                            .unwrap_or(true);
+                        if better {
+                            best_rejected[node] = Some((confidence, ncc));
+                        }
+                    }
+                }
+                PairOutcome::Skipped { from, to } => {
+                    pair_count[from] += 1;
+                    pair_count[to] += 1;
+                }
+            }
+        }
         done += chunk.len();
         if !reporter.report(
             0.45 + 0.40 * (done as f32 / total_pairs as f32),
@@ -1544,6 +1798,26 @@ pub(crate) fn run_global(
         &request.options.clip_order,
         &mut warnings,
     );
+    if let Some(track_id) = request
+        .master_track_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let mut locked_count = 0usize;
+        for (idx, ev) in all_events.iter().enumerate() {
+            if ev.track_id == track_id {
+                plan.locked_nodes[idx] = true;
+                locked_count += 1;
+            }
+        }
+        if locked_count > 0 {
+            warnings.push(format!(
+                "Global matching: locked {} clip(s) on reference track '{}' in place; only other tracks will move.",
+                locked_count, track_id
+            ));
+        }
+    }
     debug_dump_plan(all_events, &infos, &plan);
     let connected = audio_connected_events(all_events.len(), &plan.constraints);
 
@@ -1566,13 +1840,33 @@ pub(crate) fn run_global(
     }
 
     let solved = solve_positions(all_events, &mut plan);
-    let (results, shift) = build_results(
+    let (mut results, shift) = build_results(
         all_events,
         &infos,
         &solved,
         &plan,
         request.options.detect_drift,
     );
+    // Attach actionable diagnostics to every unaligned clip so the Activity Log
+    // shows why it did not connect (best rejected Conf/NCC, or no candidate pairs).
+    for (index, result) in results.iter_mut().enumerate() {
+        if result.is_aligned {
+            continue;
+        }
+        let diag = if let Some((conf, ncc)) = best_rejected.get(index).copied().flatten() {
+            format!("best rejected: Conf {:.0}%, NCC {:.2}", conf * 100.0, ncc)
+        } else if pair_count.get(index).copied().unwrap_or(0) == 0 {
+            "no candidate pairs".to_string()
+        } else {
+            format!("{} pair(s) had no usable match", pair_count[index])
+        };
+        let base = result.notes.take().unwrap_or_default();
+        result.notes = Some(if base.is_empty() {
+            diag
+        } else {
+            format!("{base} [{diag}]")
+        });
+    }
     if results
         .iter()
         .any(|result| result.notes.as_deref().unwrap_or("").contains("left at the original timeline position"))
@@ -1706,17 +2000,24 @@ fn longest_take_indices(events: &[EventDescriptor], limit: usize) -> Vec<usize> 
     order
 }
 
-/// One long representative per device. These pairs are scored even when the
-/// device clocks and timeline positions do not overlap, so a recorder that sits
-/// entirely outside the camera timeline still gets a chance to link by audio.
+/// One long representative per device, plus all long dedicated audio-only
+/// recorder takes (e.g., multi-file Tascam/Zoom WAVs). These pairs are scored
+/// even when device clocks and timeline positions do not overlap.
 fn bridge_hubs(events: &[EventDescriptor]) -> Vec<usize> {
     let mut best: HashMap<&str, (usize, f64)> = HashMap::new();
+    let mut recorder_extras: Vec<(usize, f64)> = Vec::new();
     for (index, event) in events.iter().enumerate() {
+        let span = analysis_span(event, false).1;
+        if !crate::audio::AudioDecoder::is_video_container(&event.file_path)
+            && span >= RECORDER_BRIDGE_MIN_SECONDS
+        {
+            recorder_extras.push((index, span));
+        }
+
         let key = event.source_key.as_deref().unwrap_or("").trim();
         if key.is_empty() {
             continue;
         }
-        let span = analysis_span(event, false).1;
         match best.get_mut(key) {
             Some(slot) => {
                 if span > slot.1 || (span == slot.1 && index < slot.0) {
@@ -1728,7 +2029,21 @@ fn bridge_hubs(events: &[EventDescriptor]) -> Vec<usize> {
             }
         }
     }
-    let mut hubs: Vec<usize> = best.into_values().map(|(index, _)| index).collect();
+    let mut hub_set: HashSet<usize> = best.into_values().map(|(index, _)| index).collect();
+    // Fill remaining bridge slots with the longest dedicated audio-only takes
+    // so multi-file Tascam/Zoom recordings are all bridged.
+    recorder_extras.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    for (index, _) in recorder_extras {
+        if hub_set.len() >= SOURCE_BRIDGE_SLOTS {
+            break;
+        }
+        hub_set.insert(index);
+    }
+    let mut hubs: Vec<usize> = hub_set.into_iter().collect();
     hubs.sort_unstable();
     hubs.truncate(SOURCE_BRIDGE_SLOTS);
     hubs
@@ -2576,5 +2891,159 @@ mod tests {
         approx(results[0].drift_ppm, -40.0, 1e-9);
         assert_eq!(results[0].split_points.len(), 1);
         approx(results[0].split_points[0].step_jump_seconds, -0.2, 1e-9);
+    }
+
+    #[test]
+    fn bridge_hubs_includes_multiple_long_recorder_wavs() {
+        let mut cam = event("cam-1", 0.0, 60.0, Some("sony fx3"), "normal");
+        cam.file_path = "C:/media/cam1.mp4".to_string();
+        let mut tascam_a = event("tascam-1", 10_000.0, 120.0, Some("tascam"), "normal");
+        tascam_a.file_path = "C:/media/tascam_ceremony.wav".to_string();
+        let mut tascam_b = event("tascam-2", 20_000.0, 90.0, Some("tascam"), "normal");
+        tascam_b.file_path = "C:/media/tascam_speeches.wav".to_string();
+
+        let hubs = bridge_hubs(&[cam, tascam_a, tascam_b]);
+        assert!(hubs.contains(&1), "first Tascam WAV must be bridged");
+        assert!(hubs.contains(&2), "second Tascam WAV must also be bridged");
+    }
+
+    #[test]
+    fn multitrack_recorder_on_separate_tracks_is_not_reverted_by_overlap_guard() {
+        // Three Tascam WAVs sharing one source_key but living on separate audio
+        // tracks (e.g., ch1-2, ch3-4, safety) that legitimately align to t=10s.
+        let mut a = event("tascam-12", 0.0, 100.0, Some("tascam"), "normal");
+        a.track_id = "Track_3".to_string();
+        let mut b = event("tascam-34", 50.0, 100.0, Some("tascam"), "normal");
+        b.track_id = "Track_4".to_string();
+        let mut c = event("tascam-56", 90.0, 100.0, Some("tascam"), "normal");
+        c.track_id = "Track_5".to_string();
+        let cam = event("cam", 10.0, 100.0, Some("cam"), "normal");
+
+        let events = vec![cam, a, b, c];
+        let infos = vec![TimeInfo::NONE; 4];
+        let evidence = vec![
+            audio(0, 1, 0.0, 0.9, 0.9),
+            audio(0, 2, 0.0, 0.9, 0.9),
+            audio(0, 3, 0.0, 0.9, 0.9),
+        ];
+        let mut plan = build_plan(&events, &infos, &evidence, Some(0), "none", &mut Vec::new());
+        let solved = solve_positions(&events, &mut plan);
+        let (results, _) = build_results(&events, &infos, &solved, &plan, false);
+
+        for idx in 1..=3 {
+            assert!(
+                results[idx].is_aligned,
+                "multi-track Tascam clip {idx} on its own track must stay aligned"
+            );
+            approx(results[idx].resolved_start_seconds, 10.0, 1e-3);
+        }
+    }
+
+    #[test]
+    fn audio_edge_gate_requires_both_confidence_and_ncc() {
+        assert!(audio_edge_acceptable(0.35, 0.30));
+        assert!(!audio_edge_acceptable(1.00, 0.18));
+        assert!(!audio_edge_acceptable(0.20, 0.80));
+    }
+
+    #[test]
+    fn distinctiveness_filter_drops_ambiguous_short_clip_edges() {
+        let events = vec![
+            event("fx3-short", 0.0, 16.0, Some("sony fx3"), "normal"),
+            event("fx3-long", 100.0, 600.0, Some("sony fx3"), "normal"),
+            event("tascam-1", 0.0, 1400.0, Some("tascam"), "normal"),
+            event("tascam-2", 1400.0, 1400.0, Some("tascam"), "normal"),
+        ];
+        let edges = vec![
+            // Ambiguous short clip matching both Tascam files with ~0.45 NCC -> both dropped.
+            audio(0, 2, 10.0, 1.0, 0.47),
+            audio(0, 3, -500.0, 1.0, 0.45),
+            // Clear long-clip match with 0.20 margin -> kept.
+            audio(1, 2, 20.0, 1.0, 0.48),
+            audio(1, 3, -800.0, 1.0, 0.28),
+        ];
+        let kept = filter_ambiguous_device_edges(&events, &edges);
+        assert!(!kept.iter().any(|e| e.from == 0), "ambiguous short-clip edges must be dropped");
+        assert!(kept.iter().any(|e| e.from == 1 && e.to == 2), "clear long-clip match must be kept");
+    }
+
+    #[test]
+    fn audio_edges_dominate_coarse_metadata_sequence_edges() {
+        let mut cam1 = event("cam-1", 0.0, 60.0, Some("cam"), "normal");
+        cam1.timecode_seconds = Some(1000.0);
+        let mut cam2 = event("cam-2", 60.0, 60.0, Some("cam"), "normal");
+        // Container metadata is off by +4.0s from true acoustic spacing (100.0s).
+        cam2.timecode_seconds = Some(1104.0);
+        let rec = event("rec-1", 0.0, 200.0, Some("rec"), "normal");
+
+        let events = vec![rec, cam1, cam2];
+        let infos = vec![
+            TimeInfo::NONE,
+            TimeInfo {
+                order_seconds: Some(1000.0),
+                order_source: "timecode",
+                trusted: true,
+                ..TimeInfo::NONE
+            },
+            TimeInfo {
+                order_seconds: Some(1104.0),
+                order_source: "timecode",
+                trusted: true,
+                ..TimeInfo::NONE
+            },
+        ];
+        // True acoustic offsets: cam1 at +10.0s, cam2 at +110.0s relative to rec.
+        let evidence = vec![
+            audio(0, 1, 10.0, 0.9, 0.6),
+            audio(0, 2, 110.0, 0.9, 0.6),
+        ];
+        let mut plan = build_plan(&events, &infos, &evidence, Some(0), "auto", &mut Vec::new());
+        let solved = solve_positions(&events, &mut plan);
+        let (results, _) = build_results(&events, &infos, &solved, &plan, false);
+
+        approx(results[1].resolved_start_seconds, 10.0, 0.05);
+        approx(results[2].resolved_start_seconds, 110.0, 0.05);
+    }
+
+    #[test]
+    fn broll_in_middle_does_not_break_sequence_chain() {
+        let mut a = event("rec-1", 0.0, 100.0, Some("rec"), "normal");
+        a.timecode_seconds = Some(1000.0);
+        let mut b = event("rec-broll", 100.0, 8.0, Some("rec"), "broll");
+        b.timecode_seconds = Some(1100.0);
+        let mut c = event("rec-2", 108.0, 100.0, Some("rec"), "normal");
+        c.timecode_seconds = Some(1108.0);
+
+        let events = vec![a, b, c];
+        let infos = vec![
+            TimeInfo {
+                order_seconds: Some(1000.0),
+                order_source: "timecode",
+                trusted: true,
+                ..TimeInfo::NONE
+            },
+            TimeInfo {
+                order_seconds: Some(1100.0),
+                order_source: "timecode",
+                trusted: true,
+                ..TimeInfo::NONE
+            },
+            TimeInfo {
+                order_seconds: Some(1108.0),
+                order_source: "timecode",
+                trusted: true,
+                ..TimeInfo::NONE
+            },
+        ];
+        let paths = vec!["a.wav".to_string(), "b.wav".to_string(), "c.wav".to_string()];
+        let links = sequence_links(&events, &infos, "auto", &paths, &mut Vec::new());
+        assert!(
+            links.iter().any(|l| l.from == 0 && l.to == 1),
+            "broll clip should link from preceding normal clip"
+        );
+        assert!(
+            links.iter().any(|l| l.from == 0 && l.to == 2 && (l.offset_seconds - 108.0).abs() < 1e-6),
+            "normal clip after broll should link from preceding normal clip"
+        );
     }
 }

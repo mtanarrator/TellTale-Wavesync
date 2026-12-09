@@ -59,19 +59,44 @@ impl CoarseAligner {
         env_slave: &[f32],
         hop_size: usize,
     ) -> Option<CoarseLag> {
-        if env_master.len() < 2 || env_slave.len() < 2 {
-            return None;
+        Self::find_envelope_peaks(env_master, env_slave, hop_size, 1, 0)
+            .into_iter()
+            .next()
+    }
+
+    /// Returns up to `max_peaks` distinct normalized-envelope coarse peaks,
+    /// ranked by zero-mean Pearson NCC (with `overlap_frames` as tiebreak) and
+    /// separated by at least `min_separation_frames`.
+    pub fn find_envelope_peaks(
+        env_master: &[f32],
+        env_slave: &[f32],
+        hop_size: usize,
+        max_peaks: usize,
+        min_separation_frames: usize,
+    ) -> Vec<CoarseLag> {
+        if max_peaks == 0 || env_master.len() < 2 || env_slave.len() < 2 {
+            return Vec::new();
         }
 
-        let raw = Self::cross_correlate_envelopes(env_master, env_slave)?;
-        let (lag_frames, score, overlap_frames) =
-            Self::pick_best_lag(env_master, env_slave, &raw, true)?;
+        let Some(raw) = Self::cross_correlate_envelopes(env_master, env_slave) else {
+            return Vec::new();
+        };
 
-        Some(CoarseLag {
+        Self::pick_top_lags(
+            env_master,
+            env_slave,
+            &raw,
+            true,
+            max_peaks,
+            min_separation_frames,
+        )
+        .into_iter()
+        .map(|(lag_frames, score, overlap_frames)| CoarseLag {
             lag_samples: lag_frames * hop_size as isize,
             score,
             overlap_frames,
         })
+        .collect()
     }
 
     /// Raw (unnormalized) circular correlation of the two envelopes.
@@ -114,16 +139,35 @@ impl CoarseAligner {
         Some(corr)
     }
 
-    /// Scans every valid lag and returns `(lag_frames, score, overlap_frames)`.
-    /// When `normalized` is set, computes exact zero-mean Pearson NCC over the
-    /// overlapping window so a short clip embedded in a long recording is scored
-    /// fairly against its actual overlap without quiet-section or edge bias.
+    /// Scans every valid lag and returns the single best `(lag_frames, score, overlap_frames)`.
     fn pick_best_lag(
         env_m: &[f32],
         env_s: &[f32],
         raw: &[f32],
         normalized: bool,
     ) -> Option<(isize, f64, usize)> {
+        Self::pick_top_lags(env_m, env_s, raw, normalized, 1, 0)
+            .into_iter()
+            .next()
+    }
+
+    /// Scans every valid lag and returns up to `max_peaks` distinct peaks
+    /// `(lag_frames, score, overlap_frames)` separated by at least
+    /// `min_separation_frames`. When `normalized` is set, ranks directly by
+    /// exact zero-mean Pearson NCC over the overlapping window (subject to the
+    /// minimum overlap floor) with overlap as a tiebreak — avoiding the
+    /// `sqrt(overlap/base)` bias that lets a wrong bar/phrase beat the true lag.
+    fn pick_top_lags(
+        env_m: &[f32],
+        env_s: &[f32],
+        raw: &[f32],
+        normalized: bool,
+        max_peaks: usize,
+        min_separation_frames: usize,
+    ) -> Vec<(isize, f64, usize)> {
+        if max_peaks == 0 {
+            return Vec::new();
+        }
         let len_m = env_m.len();
         let len_s = env_s.len();
         let fft_len = (len_m + len_s).next_power_of_two();
@@ -157,11 +201,18 @@ impl CoarseAligner {
             prefix_s2.push(sum_s2_acc);
         }
 
-        // Require at least half of the shorter envelope to overlap when computing
-        // normalized correlation so tiny edge slivers cannot score ~1.0 on a single burst.
+        // Require at least 75% of the shorter envelope to overlap when one clip
+        // is at least 2x longer than the other (e.g. a camera clip inside a long
+        // recorder take) so edge slivers cannot outscore the full true match;
+        // keep 50% for similar-length clips that genuinely overlap halfway.
         let base_len = len_s.min(len_m);
+        let long_len = len_s.max(len_m);
         let min_overlap = if normalized {
-            (base_len / 2).max(2)
+            if long_len >= base_len.saturating_mul(2) {
+                ((base_len * 3) / 4).max(2)
+            } else {
+                (base_len / 2).max(2)
+            }
         } else {
             1
         };
@@ -184,34 +235,118 @@ impl CoarseAligner {
             }
         };
 
-        let mut best_rank = f64::NEG_INFINITY;
-        let mut best_val = 0.0f64;
-        let mut best_lag = 0isize;
-        let mut best_overlap = 0usize;
+        let is_better = |a_score: f64, a_ov: usize, b_score: f64, b_ov: usize| -> bool {
+            if (a_score - b_score).abs() > 1e-6 {
+                a_score > b_score
+            } else {
+                a_ov > b_ov
+            }
+        };
 
-        // Positive lags [0 ..= len_m - 1]: master[lag..lag+overlap] vs slave[0..overlap]
+        // Fast path for max_peaks == 1: O(N) scan with O(1) memory.
+        if max_peaks == 1 {
+            let mut best_score = f64::NEG_INFINITY;
+            let mut best_lag = 0isize;
+            let mut best_overlap = 0usize;
+
+            for lag in 0..len_m {
+                let overlap = (len_m - lag).min(len_s);
+                if overlap < min_overlap {
+                    continue;
+                }
+                let value = raw[lag] as f64 * inv_fft;
+                let score = if normalized {
+                    overlap_ncc(value, lag, 0, overlap)
+                } else {
+                    value
+                };
+                if is_better(score, overlap, best_score, best_overlap) {
+                    best_score = score;
+                    best_lag = lag as isize;
+                    best_overlap = overlap;
+                }
+            }
+
+            for lag in 1..len_s {
+                let overlap = (len_s - lag).min(len_m);
+                if overlap < min_overlap {
+                    continue;
+                }
+                let circ_idx = fft_len - lag;
+                let value = raw[circ_idx] as f64 * inv_fft;
+                let score = if normalized {
+                    overlap_ncc(value, 0, lag, overlap)
+                } else {
+                    value
+                };
+                if is_better(score, overlap, best_score, best_overlap) {
+                    best_score = score;
+                    best_lag = -(lag as isize);
+                    best_overlap = overlap;
+                }
+            }
+
+            return if best_score == f64::NEG_INFINITY {
+                Vec::new()
+            } else {
+                vec![(best_lag, best_score, best_overlap)]
+            };
+        }
+
+        // Top-k path: maintain a small sorted list of separated peaks.
+        // We collect candidates that are local maxima (or all lags when small)
+        // and keep the top `max_peaks` separated by `min_separation_frames`.
+        let sep = min_separation_frames as isize;
+        let mut peaks: Vec<(isize, f64, usize)> = Vec::with_capacity(max_peaks + 1);
+
+        let mut consider = |lag: isize, score: f64, overlap: usize| {
+            // If within `sep` of an existing peak, replace it only if strictly better.
+            if sep > 0 {
+                if let Some(pos) = peaks.iter().position(|p| (p.0 - lag).abs() < sep) {
+                    if is_better(score, overlap, peaks[pos].1, peaks[pos].2) {
+                        peaks[pos] = (lag, score, overlap);
+                        peaks.sort_by(|a, b| {
+                            if (b.1 - a.1).abs() > 1e-6 {
+                                b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
+                            } else {
+                                b.2.cmp(&a.2)
+                            }
+                        });
+                    }
+                    return;
+                }
+            }
+            if peaks.len() < max_peaks
+                || is_better(score, overlap, peaks[max_peaks - 1].1, peaks[max_peaks - 1].2)
+            {
+                peaks.push((lag, score, overlap));
+                peaks.sort_by(|a, b| {
+                    if (b.1 - a.1).abs() > 1e-6 {
+                        b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal)
+                    } else {
+                        b.2.cmp(&a.2)
+                    }
+                });
+                if peaks.len() > max_peaks {
+                    peaks.truncate(max_peaks);
+                }
+            }
+        };
+
         for lag in 0..len_m {
             let overlap = (len_m - lag).min(len_s);
             if overlap < min_overlap {
                 continue;
             }
             let value = raw[lag] as f64 * inv_fft;
-            let (rank, score) = if normalized {
-                let ncc = overlap_ncc(value, lag, 0, overlap);
-                let weight = (overlap as f64 / base_len.max(1) as f64).sqrt();
-                (ncc * weight, ncc)
+            let score = if normalized {
+                overlap_ncc(value, lag, 0, overlap)
             } else {
-                (value, value)
+                value
             };
-            if rank > best_rank {
-                best_rank = rank;
-                best_val = score;
-                best_lag = lag as isize;
-                best_overlap = overlap;
-            }
+            consider(lag as isize, score, overlap);
         }
 
-        // Negative lags [-len_s + 1 .. -1]: master[0..overlap] vs slave[lag..lag+overlap]
         for lag in 1..len_s {
             let overlap = (len_s - lag).min(len_m);
             if overlap < min_overlap {
@@ -219,26 +354,15 @@ impl CoarseAligner {
             }
             let circ_idx = fft_len - lag;
             let value = raw[circ_idx] as f64 * inv_fft;
-            let (rank, score) = if normalized {
-                let ncc = overlap_ncc(value, 0, lag, overlap);
-                let weight = (overlap as f64 / base_len.max(1) as f64).sqrt();
-                (ncc * weight, ncc)
+            let score = if normalized {
+                overlap_ncc(value, 0, lag, overlap)
             } else {
-                (value, value)
+                value
             };
-            if rank > best_rank {
-                best_rank = rank;
-                best_val = score;
-                best_lag = -(lag as isize);
-                best_overlap = overlap;
-            }
+            consider(-(lag as isize), score, overlap);
         }
 
-        if best_rank == f64::NEG_INFINITY {
-            None
-        } else {
-            Some((best_lag, best_val, best_overlap))
-        }
+        peaks
     }
 }
 

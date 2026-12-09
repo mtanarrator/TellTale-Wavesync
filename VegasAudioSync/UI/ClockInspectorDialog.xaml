@@ -1,0 +1,174 @@
+<Window x:Class="VegasAudioSync.UI.ClockInspectorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Timeline Clock Inspector"
+        Width="780" Height="460" MinWidth="680" MinHeight="380"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="#0E1015" Foreground="#E2E4E9"
+        FontFamily="Segoe UI" FontSize="12"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="SurfaceCard" Color="#1A1D27"/>
+        <SolidColorBrush x:Key="SurfaceCardBorder" Color="#282C3D"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#8B92A5"/>
+        <SolidColorBrush x:Key="TextBright" Color="#F4F5F8"/>
+
+        <Style x:Key="ModernSecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#212533"/>
+            <Setter Property="Foreground" Value="#D2D6E2"/>
+            <Setter Property="BorderBrush" Value="#32384D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2C3246"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#00B4FF"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#181C28"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DarkColumnHeader" TargetType="GridViewColumnHeader">
+            <Setter Property="Background" Value="#141722"/>
+            <Setter Property="Foreground" Value="#A7AEC2"/>
+            <Setter Property="BorderBrush" Value="#252A3B"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+
+        <Style x:Key="ClockRowStyle" TargetType="ListViewItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#E2E4E9"/>
+            <Setter Property="Padding" Value="2,5"/>
+            <Setter Property="BorderBrush" Value="#222636"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#23283A"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="TIMELINE CLOCK INSPECTOR" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextBright}"/>
+            <TextBlock Text="Shows what clock metadata each camera and recorder has, which device appears to have recorded first, and whether timestamps look reliable."
+                       FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <!-- Plain-English Summary Card -->
+        <Border Grid.Row="1" Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource SurfaceCardBorder}"
+                BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock x:Name="TxtHeadline" Text="" FontSize="12.5" FontWeight="SemiBold" Foreground="#00E5FF" TextWrapping="Wrap"/>
+                <TextBlock x:Name="TxtSubSummary" Text="" FontSize="11" Foreground="#C4CAD8" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Per-Device Clock Table -->
+        <Border Grid.Row="2" Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource SurfaceCardBorder}"
+                BorderThickness="1" CornerRadius="8" Padding="1">
+            <ListView x:Name="LvDevices"
+                      Background="Transparent" BorderThickness="0"
+                      Foreground="#E2E4E9"
+                      ItemContainerStyle="{StaticResource ClockRowStyle}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListView.View>
+                    <GridView ColumnHeaderContainerStyle="{StaticResource DarkColumnHeader}">
+                        <GridViewColumn Header="Device" Width="170">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DeviceName}" Foreground="#F4F5F8" FontWeight="SemiBold" Margin="4,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceName}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="Clips" Width="52">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ClipCount}" Foreground="#D8DCE8" Margin="4,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="Clock Source" Width="118">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ClockSource}" Foreground="#C4CAD8" Margin="4,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="Earliest" Width="115">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding EarliestLabel}" Foreground="#D8DCE8" Margin="4,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="Latest" Width="115">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding LatestLabel}" Foreground="#D8DCE8" Margin="4,0"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="Status" Width="155">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" Margin="4,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <!-- Footer -->
+        <Grid Grid.Row="3" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="Read-only inspection — nothing on your timeline is changed."
+                       VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+
+            <Button x:Name="BtnCopy" Grid.Column="1" Content="Copy Summary" Height="30" Margin="0,0,8,0"
+                    Style="{StaticResource ModernSecondaryButton}" Click="BtnCopy_Click"/>
+            <Button x:Name="BtnClose" Grid.Column="2" Content="Close" Width="88" Height="30"
+                    Style="{StaticResource ModernSecondaryButton}" IsCancel="True" IsDefault="True" Click="BtnClose_Click"/>
+        </Grid>
+    </Grid>
+</Window>

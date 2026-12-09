@@ -1466,12 +1466,22 @@ pub(crate) fn analyze_pair(
 
     // Envelope similarity is a much more trustworthy match indicator than the
     // GCC-PHAT peak sharpness (which is high even for unrelated short clips).
-    let coarse = CoarseAligner::find_envelope_lag(
+    // Request top-3 peaks separated by >= 2.0s (250 envelope frames at 125 Hz)
+    // so low-margin music matches can be disambiguated via bounded waveform
+    // refinement instead of blindly locking onto an arbitrary bar.
+    const AMBIGUOUS_PEAK_SEP_FRAMES: usize = 250;
+    const LOW_MARGIN_REPROBE_THRESHOLD: f64 = 0.02;
+    const AMBIGUOUS_TIE_MARGIN: f64 = 0.002;
+    const REFINED_DISAMBIG_MARGIN: f64 = 0.15;
+    let peaks = CoarseAligner::find_envelope_peaks(
         &master.envelope,
         &slave.envelope,
         ENVELOPE_HOP_SIZE,
+        3,
+        AMBIGUOUS_PEAK_SEP_FRAMES,
     );
-    let ncc_score = coarse.map(|c| c.score).unwrap_or(0.0);
+    let mut coarse = peaks.first().copied();
+    let mut ncc_score = coarse.map(|c| c.score).unwrap_or(0.0);
 
     // 1. Either both events are short enough to correlate directly, or we go through
     //    the bounded envelope + windowed refinement path.
@@ -1481,14 +1491,81 @@ pub(crate) fn analyze_pair(
         }
     }
 
-    // 2. Coarse alignment on the compact envelopes (cheap even for hours of audio).
+    let m_len = master.buffer_len(target_rate) as isize;
+    let s_len = slave.buffer_len(target_rate) as isize;
+
+    // 2. Bounded escape hatch (P2-5): when the top-2 envelope peaks are close
+    //    (typical on wedding/DJ music with a steady beat), probe up to 3 peaks
+    //    with a compact GCC-PHAT window so unique vocals/crowd/instruments can
+    //    disambiguate the true lag, while identical digital loops are refused.
+    if peaks.len() >= 2
+        && peaks[0].score >= 0.25
+        && (peaks[0].score - peaks[1].score) < LOW_MARGIN_REPROBE_THRESHOLD
+    {
+        let probe_radius = Some((0.75 * rate) as usize);
+        let max_probe_len = (FINE_WINDOW_SECONDS * rate) as isize;
+        let mut probed: Vec<(crate::correlation::CoarseLag, f64)> = Vec::with_capacity(peaks.len());
+
+        for &cand in &peaks {
+            let ov_start = 0.max(-cand.lag_samples);
+            let ov_end = s_len.min(m_len - cand.lag_samples);
+            let ov_len = ov_end - ov_start;
+            if ov_len < (MIN_OVERLAP_SECONDS * rate) as isize {
+                continue;
+            }
+            let win_len = ov_len.min(max_probe_len);
+            let pv0 = ov_start + (ov_len - win_len) / 2;
+            let pu0 = pv0 + cand.lag_samples;
+            let (Ok(sw), Ok(mw)) = (
+                slave.fetch(pv0.max(0) as usize, win_len as usize, target_rate, ffmpeg),
+                master.fetch(pu0.max(0) as usize, win_len as usize, target_rate, ffmpeg),
+            ) else {
+                continue;
+            };
+            let len = sw.len().min(mw.len());
+            if len < 2048 {
+                continue;
+            }
+            let Ok(peak) = gcc.correlate_with_options(&mw[..len], &sw[..len], false, probe_radius)
+            else {
+                continue;
+            };
+            probed.push((cand, peak.confidence));
+        }
+
+        probed.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    b.0.score
+                        .partial_cmp(&a.0.score)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+        });
+
+        if let Some(&(best_cand, best_conf)) = probed.first() {
+            let second_conf = probed.get(1).map(|p| p.1).unwrap_or(0.0);
+            if best_conf >= 0.30 && (best_conf - second_conf) >= REFINED_DISAMBIG_MARGIN {
+                coarse = Some(best_cand);
+                ncc_score = best_cand.score;
+            } else if (peaks[0].score - peaks[1].score) < AMBIGUOUS_TIE_MARGIN
+                && (best_conf - second_conf) < REFINED_DISAMBIG_MARGIN
+            {
+                return Err(format!(
+                    "ambiguous match (repetitive audio/music): top lags tied on both envelope ({:.4} NCC) and waveform ({:.0}% vs {:.0}%)",
+                    peaks[0].score - peaks[1].score,
+                    best_conf * 100.0,
+                    second_conf * 100.0
+                ));
+            }
+        }
+    }
+
+    // Coarse alignment on the compact envelopes (cheap even for hours of audio).
     let coarse_lag = match coarse {
         Some(c) => c.lag_samples,
         None => return Err("audio is too short to build an energy envelope".into()),
     };
-
-    let m_len = master.buffer_len(target_rate) as isize;
-    let s_len = slave.buffer_len(target_rate) as isize;
 
     // Overlap region expressed in slave buffer coordinates.
     let overlap_start = 0.max(-coarse_lag);

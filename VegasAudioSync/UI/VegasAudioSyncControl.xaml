@@ -210,33 +210,72 @@
                 <!-- 2a. Sync Setup Card -->
                 <Border Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource SurfaceCardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="SYNC SETUP" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2"/>
+                        <!-- Step 1: Prepare & Inspect -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="BtnOrganizeDevices" Grid.Column="0" Content="Organize Tracks by Device…" Height="32" FontSize="11.5" FontWeight="SemiBold"
+                                    HorizontalAlignment="Stretch" Margin="0,0,6,0"
+                                    Style="{StaticResource ModernSecondaryButton}" Click="BtnOrganizeDevices_Click"
+                                    ToolTip="Scans timeline media, groups clips by camera or recorder, and creates paired Video + Audio tracks per camera and one Audio track per recorder. Nothing changes until you confirm the preview."/>
+                            <Button x:Name="BtnInspectClocks" Grid.Column="1" Content="Inspect Clocks…" Height="32" FontSize="11.5"
+                                    Padding="10,0"
+                                    Style="{StaticResource ModernSecondaryButton}" Click="BtnInspectClocks_Click"
+                                    ToolTip="Read-only clock report: shows what timestamps/timecodes each device has and which device appears to have recorded first."/>
+                        </Grid>
 
-                        <!-- Quick Setup Presets -->
-                        <TextBlock Text="QUICK SETUP" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,6"/>
-                        <UniformGrid Columns="2" Margin="0,0,0,12">
-                            <Button x:Name="BtnPresetMulticam" Content="Multicam" Height="28" FontSize="11" Margin="0,0,3,4"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetMulticam_Click"
-                                    ToolTip="Cameras plus scratch audio: sync video clips and keep overlaps on separate tracks."/>
-                            <Button x:Name="BtnPresetLongRecording" Content="Long recording" Height="28" FontSize="11" Margin="3,0,0,4"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetLongRecording_Click"
-                                    ToolTip="Long takes whose clocks drift: adds drift correction and maximum precision, so syncing takes longer."/>
-                            <Button x:Name="BtnPresetDamaged" Content="Damaged footage" Height="28" FontSize="11" Margin="0,0,3,0"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetDamaged_Click"
-                                    ToolTip="Phone or screen captures with dropped frames: repairs VFR gaps and uses maximum precision."/>
-                            <Button x:Name="BtnResetRecommended" Content="Reset defaults" Height="28" FontSize="11" Margin="3,0,0,0"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="ResetRecommended_Click"
-                                    ToolTip="Back to the recommended settings: video syncing, lane splitting and global matching on, everything else off."/>
-                        </UniformGrid>
+                        <!-- Engine & Clocks (primary deciding factors) -->
+                        <TextBlock Text="ENGINE &amp; CLOCKS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,0,0,4"/>
 
-                        <!-- Organize by Device -->
-                        <Button x:Name="BtnOrganizeDevices" Content="Organize Tracks by Device…" Height="30" FontSize="11"
-                                HorizontalAlignment="Stretch" Margin="0,0,0,12"
-                                Style="{StaticResource ModernSecondaryButton}" Click="BtnOrganizeDevices_Click"
-                                ToolTip="Scans timeline media, groups clips by camera or recorder, and creates paired Video + Audio tracks per camera and one Audio track per recorder. Nothing changes until you confirm the preview."/>
+                        <CheckBox x:Name="ChkGlobalMatching" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
+                                  ToolTip="Matches all clips pairwise and solves them together instead of using one master anchor. Falls back automatically for very large or sparse projects.">
+                            <StackPanel>
+                                <TextBlock Text="Global matching (recommended)" FontSize="12" Foreground="#E7E9EF"/>
+                                <TextBlock Text="Solves all clips together instead of one master anchor" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </CheckBox>
 
-                        <!-- What to sync -->
-                        <TextBlock Text="WHAT TO SYNC" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,0,0,4"/>
+                        <TextBlock Text="TIME SOURCE" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
+                                   ToolTip="Which clock the engine trusts for ordering and placing unsynced clips."/>
+                        <ComboBox x:Name="CmbTimeSource"
+                                  Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
+                                  Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
+                                  Cursor="Hand" ToolTip="Which clock the engine trusts for ordering and placing unsynced clips.">
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="ComboBoxItem">
+                                    <Setter Property="Foreground" Value="#000000"/>
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
+                            <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
+                            <ComboBoxItem Content="Recorded date" Tag="recorded" Foreground="#000000"/>
+                            <ComboBoxItem Content="Timecode" Tag="timecode" Foreground="#000000"/>
+                            <ComboBoxItem Content="Filename timestamp" Tag="filename" Foreground="#000000"/>
+                            <ComboBoxItem Content="File modified time" Tag="file_time" Foreground="#000000"/>
+                            <ComboBoxItem Content="Ignore" Tag="ignore" Foreground="#000000"/>
+                        </ComboBox>
+
+                        <TextBlock Text="CLIP ORDER" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
+                                   ToolTip="How clips from the same device are ordered when audio alone cannot decide."/>
+                        <ComboBox x:Name="CmbClipOrder"
+                                  Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
+                                  Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
+                                  Cursor="Hand" ToolTip="How clips from the same device are ordered when audio alone cannot decide.">
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="ComboBoxItem">
+                                    <Setter Property="Foreground" Value="#000000"/>
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
+                            <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
+                            <ComboBoxItem Content="Strict file/recorded order" Tag="strict" Foreground="#000000"/>
+                            <ComboBoxItem Content="Timecode order" Tag="timecode" Foreground="#000000"/>
+                            <ComboBoxItem Content="Preserve timeline order" Tag="preserve" Foreground="#000000"/>
+                            <ComboBoxItem Content="No ordering" Tag="none" Foreground="#000000"/>
+                        </ComboBox>
+
+                        <!-- Everyday Sync Options -->
+                        <TextBlock Text="SYNC OPTIONS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,14,0,4"/>
 
                         <CheckBox x:Name="ChkIncludeVideo" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
                                   ToolTip="Use for multicam shoots where each camera recorded scratch audio; slower than audio-only syncing but aligns the video clips too.">
@@ -254,40 +293,6 @@
                             </StackPanel>
                         </CheckBox>
 
-                        <!-- Handle problems -->
-                        <TextBlock Text="HANDLE PROBLEMS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"/>
-
-                        <CheckBox x:Name="ChkDetectDrift" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
-                                  ToolTip="Use for long takes from recorders whose clocks run at slightly different speeds; fits a RANSAC drift line and resamples by the measured PPM offset, which adds analysis time.">
-                            <StackPanel>
-                                <TextBlock Text="Fix gradual sync drift" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="For recorders whose clocks run at slightly different speeds" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <CheckBox x:Name="ChkDiscontinuity" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
-                                  ToolTip="Use for phone or screen recordings with variable frame rate; splits events at detected gaps so sync holds, at the cost of extra cuts and more timeline events.">
-                            <StackPanel>
-                                <TextBlock Text="Repair dropped frames" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Splits and re-aligns footage with VFR gaps" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <CheckBox x:Name="ChkPreserveOrder" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
-                                  ToolTip="Use only when your tracks are already organized and spaced correctly on the timeline. Ignores camera timestamps and bypasses Global Matching, shifting each device's clips together as one rigid block. Drift correction, dropped-frame repair, and lane splitting are unavailable while this is on.">
-                            <StackPanel>
-                                <TextBlock Text="Ignore camera clocks" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Bypasses Global Matching; shifts each already-organized track as one rigid block" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <TextBlock x:Name="TxtPreserveHint"
-                                   Text="Ignore camera clocks is ON. Global Matching, drift correction, dropped-frame repair, and lane splitting are bypassed — tracks must already be organized and spaced on the timeline."
-                                   FontSize="11" Foreground="#E0A34A" TextWrapping="Wrap" Margin="0,5,0,0" Visibility="Collapsed"/>
-
-                        <!-- Result layout -->
-                        <TextBlock Text="RESULT LAYOUT" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"/>
-
                         <CheckBox x:Name="ChkPreventCrossfades" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
                                   ToolTip="Recommended for multicam; overlapping synced clips land on extra sync lanes instead of crossfading, which means a taller track stack in the timeline.">
                             <StackPanel>
@@ -296,8 +301,25 @@
                             </StackPanel>
                         </CheckBox>
 
-                        <!-- Advanced -->
-                        <Expander x:Name="ExpAdvanced" IsExpanded="False" Margin="0,12,0,0" Foreground="#E7E9EF">
+                        <!-- Quick Presets -->
+                        <TextBlock Text="QUICK PRESETS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,12,0,6"/>
+                        <UniformGrid Columns="2" Margin="0,0,0,4">
+                            <Button x:Name="BtnPresetMulticam" Content="Multicam" Height="28" FontSize="11" Margin="0,0,3,4"
+                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetMulticam_Click"
+                                    ToolTip="Cameras plus scratch audio: sync video clips and keep overlaps on separate tracks."/>
+                            <Button x:Name="BtnPresetLongRecording" Content="Long recording" Height="28" FontSize="11" Margin="3,0,0,4"
+                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetLongRecording_Click"
+                                    ToolTip="Long takes whose clocks drift: adds drift correction and maximum precision, so syncing takes longer."/>
+                            <Button x:Name="BtnPresetDamaged" Content="Damaged footage" Height="28" FontSize="11" Margin="0,0,3,0"
+                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetDamaged_Click"
+                                    ToolTip="Phone or screen captures with dropped frames: repairs VFR gaps and uses maximum precision."/>
+                            <Button x:Name="BtnResetRecommended" Content="Reset defaults" Height="28" FontSize="11" Margin="3,0,0,0"
+                                    Style="{StaticResource ModernSecondaryButton}" Click="ResetRecommended_Click"
+                                    ToolTip="Back to the recommended settings: video syncing, lane splitting and global matching on, everything else off."/>
+                        </UniformGrid>
+
+                        <!-- Advanced (edge cases & overrides) -->
+                        <Expander x:Name="ExpAdvanced" IsExpanded="False" Margin="0,10,0,0" Foreground="#E7E9EF">
                             <Expander.Resources>
                                 <!-- Dark header: the default Expander chrome is light-themed. -->
                                 <Style TargetType="ToggleButton">
@@ -333,9 +355,37 @@
                                 </Style>
                             </Expander.Resources>
                             <Expander.Header>
-                                <TextBlock Text="ADVANCED" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2"/>
+                                <TextBlock Text="ADVANCED (DRIFT, VFR, IGNORE CLOCKS)" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2"/>
                             </Expander.Header>
                             <StackPanel Margin="0,6,0,0">
+                                <CheckBox x:Name="ChkDetectDrift" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
+                                          ToolTip="Use for long takes from recorders whose clocks run at slightly different speeds; fits a RANSAC drift line and resamples by the measured PPM offset, which adds analysis time.">
+                                    <StackPanel>
+                                        <TextBlock Text="Fix gradual sync drift" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="For recorders whose clocks run at slightly different speeds" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <CheckBox x:Name="ChkDiscontinuity" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
+                                          ToolTip="Use for phone or screen recordings with variable frame rate; splits events at detected gaps so sync holds, at the cost of extra cuts and more timeline events.">
+                                    <StackPanel>
+                                        <TextBlock Text="Repair dropped frames" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="Splits and re-aligns footage with VFR gaps" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <CheckBox x:Name="ChkPreserveOrder" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
+                                          ToolTip="Use only when your tracks are already organized and spaced correctly on the timeline. Ignores camera timestamps and bypasses Global Matching, shifting each device's clips together as one rigid block. Drift correction, dropped-frame repair, and lane splitting are unavailable while this is on.">
+                                    <StackPanel>
+                                        <TextBlock Text="Ignore camera clocks" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="Bypasses Global Matching; shifts each already-organized track as one rigid block" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <TextBlock x:Name="TxtPreserveHint"
+                                           Text="Ignore camera clocks is ON. Global Matching, drift correction, dropped-frame repair, and lane splitting are bypassed — tracks must already be organized and spaced on the timeline."
+                                           FontSize="11" Foreground="#E0A34A" TextWrapping="Wrap" Margin="0,5,0,0" Visibility="Collapsed"/>
+
                                 <CheckBox x:Name="ChkSubSample" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
                                           ToolTip="Adds parabolic peak interpolation for fractional-sample offsets; noticeably slower on long sessions and rarely changes the audible result.">
                                     <StackPanel>
@@ -351,52 +401,6 @@
                                         <TextBlock Text="Gates quiet room tone before matching" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </CheckBox>
-
-                                <CheckBox x:Name="ChkGlobalMatching" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
-                                          ToolTip="Matches all clips pairwise and solves them together instead of using one master anchor. Falls back automatically for very large or sparse projects.">
-                                    <StackPanel>
-                                        <TextBlock Text="Global matching (recommended)" FontSize="12" Foreground="#E7E9EF"/>
-                                        <TextBlock Text="Solves all clips together instead of one master anchor" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </CheckBox>
-
-                                <!-- Clock and ordering choices -->
-                                <TextBlock Text="TIME SOURCE" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,14,0,4"
-                                           ToolTip="Which clock the engine trusts for ordering and placing unsynced clips."/>
-                                <ComboBox x:Name="CmbTimeSource"
-                                          Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
-                                          Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
-                                          Cursor="Hand" ToolTip="Which clock the engine trusts for ordering and placing unsynced clips.">
-                                    <ComboBox.ItemContainerStyle>
-                                        <Style TargetType="ComboBoxItem">
-                                            <Setter Property="Foreground" Value="#000000"/>
-                                        </Style>
-                                    </ComboBox.ItemContainerStyle>
-                                    <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Recorded date" Tag="recorded" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Timecode" Tag="timecode" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Filename timestamp" Tag="filename" Foreground="#000000"/>
-                                    <ComboBoxItem Content="File modified time" Tag="file_time" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Ignore" Tag="ignore" Foreground="#000000"/>
-                                </ComboBox>
-
-                                <TextBlock Text="CLIP ORDER" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
-                                           ToolTip="How clips from the same device are ordered when audio alone cannot decide."/>
-                                <ComboBox x:Name="CmbClipOrder"
-                                          Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
-                                          Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
-                                          Cursor="Hand" ToolTip="How clips from the same device are ordered when audio alone cannot decide.">
-                                    <ComboBox.ItemContainerStyle>
-                                        <Style TargetType="ComboBoxItem">
-                                            <Setter Property="Foreground" Value="#000000"/>
-                                        </Style>
-                                    </ComboBox.ItemContainerStyle>
-                                    <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Strict file/recorded order" Tag="strict" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Timecode order" Tag="timecode" Foreground="#000000"/>
-                                    <ComboBoxItem Content="Preserve timeline order" Tag="preserve" Foreground="#000000"/>
-                                    <ComboBoxItem Content="No ordering" Tag="none" Foreground="#000000"/>
-                                </ComboBox>
                             </StackPanel>
                         </Expander>
                     </StackPanel>
@@ -417,7 +421,7 @@
                             </ComboBox.ItemContainerStyle>
                             <ComboBoxItem Content="Auto (recommended)" IsSelected="True" Foreground="#000000"/>
                         </ComboBox>
-                        <TextBlock Text="Auto, or pick any audio/video track" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                        <TextBlock Text="Auto (all tracks move), or pick a track to lock in place" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap" Margin="0,5,0,0"/>
                     </StackPanel>
                 </Border>
 
@@ -445,6 +449,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse Width="8" Height="8" Fill="#FF5F56" Margin="0,0,5,0"/>
@@ -457,7 +462,11 @@
                                           VerticalAlignment="Center" Margin="0,0,10,0"
                                           Checked="ChkLogWarningsOnly_Checked" Unchecked="ChkLogWarningsOnly_Unchecked"
                                           ToolTip="Show only warnings, errors and skipped-clip notes. The full log is kept and comes back when you uncheck this."/>
-                                <Button x:Name="BtnCopyLog" Grid.Column="2" Content="Copy Log" Height="24" Padding="8,2" FontSize="11"
+                                <Button x:Name="BtnOpenLogFolder" Grid.Column="2" Content="Open Logs" Height="24" Padding="8,2" FontSize="11"
+                                        Margin="0,0,6,0" VerticalAlignment="Center"
+                                        ToolTip="Open the folder containing WaveSync's saved daily session logs."
+                                        Style="{StaticResource ModernSecondaryButton}" Click="BtnOpenLogFolder_Click"/>
+                                <Button x:Name="BtnCopyLog" Grid.Column="3" Content="Copy Log" Height="24" Padding="8,2" FontSize="11"
                                         VerticalAlignment="Center" ToolTip="Copy the visible log (the full history when the warnings filter is off)."
                                         Style="{StaticResource ModernSecondaryButton}" Click="BtnCopyLog_Click"/>
                             </Grid>

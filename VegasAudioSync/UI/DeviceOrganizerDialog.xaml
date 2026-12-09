@@ -320,10 +320,10 @@
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
 
-                        <GridViewColumn Header="Clips" Width="44">
+                        <GridViewColumn Header="Clips" Width="96">
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding ClipCount}" Foreground="#D8DCE8" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding ClipsSummary}" Foreground="#D8DCE8" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
@@ -368,6 +368,15 @@
             <Button x:Name="BtnSelectNone" Grid.Column="3" Content="Select none" Height="30"
                     Style="{StaticResource ModernSecondaryButton}" Click="BtnSelectNone_Click" TabIndex="5"
                     ToolTip="Exclude every device. Apply stays disabled until at least one is included."/>
+
+            <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <CheckBox x:Name="ChkRemoveEmptyTracks" IsChecked="True" Margin="8,0,12,0" Foreground="#D8DCE8" FontSize="11"
+                          Content="Remove empty original tracks" VerticalAlignment="Center"
+                          ToolTip="Delete original tracks that become empty after moving clips to their new device tracks. Uncheck to keep template tracks with Track FX."/>
+                <CheckBox x:Name="ChkStartAtZero" IsChecked="False" Foreground="#D8DCE8" FontSize="11"
+                          Content="Start each device at 0:00" VerticalAlignment="Center"
+                          ToolTip="Shift each organized device track so its first clip starts at 0:00 while preserving internal spacing."/>
+            </StackPanel>
         </Grid>
 
         <!-- Explanation + commit actions -->

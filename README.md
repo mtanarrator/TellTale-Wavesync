@@ -11,13 +11,13 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 
 | | |
 | :--- | :--- |
-| **Latest release** | [v2.0.2](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
-| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.2.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.2/TellTale_WaveSync_Setup_v2.0.2.exe) |
-| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.2.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.2/TellTale_WaveSync_Setup_v2.0.2.msi) |
+| **Latest release** | [v2.0.3](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
+| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.3.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.3/TellTale_WaveSync_Setup_v2.0.3.exe) |
+| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.3.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.3/TellTale_WaveSync_Setup_v2.0.3.msi) |
 | **Checksums** | [SHA256SUMS.txt](SHA256SUMS.txt) |
-| **Release notes** | [RELEASE_NOTES_v2.0.2.md](RELEASE_NOTES_v2.0.2.md) |
+| **Release notes** | [RELEASE_NOTES_v2.0.3.md](RELEASE_NOTES_v2.0.3.md) |
 
-> The v2.0.2 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+> The v2.0.3 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
 
 ---
 
@@ -26,23 +26,25 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 - **1-Click Multi-Cam & Audio Sync:** Automatically aligns selected events or the entire project timeline.
 - **Recorded-Time Source Sync (v1.3):** Cameras that record many short clips are grouped by media folder. A few long clips establish the camera's clock, and every short clip is then positioned from its embedded recorded timestamp — so 2–4 second clips no longer produce random high-confidence matches.
 - **Global matching (v2.0):** Matches clips pairwise and solves the whole project as one relative graph, so no single master take is required. On by default, with automatic fallback to the legacy master-anchor pipeline. See [Global matching (v2)](#global-matching-v2).
-- **Force audio-only placement / DST (v1.4.1):** Placement comes from audio correlation, not recorded timestamps. Each source receives one rigid shift, so a camera clock that jumps an hour forward or backward (a daylight-saving change) cannot move, reorder, or misplace clips. No tracks are added; overlaps are reported instead of auto-laned. While this mode is ON, **Fix gradual sync drift**, **Repair dropped frames**, and **Keep overlapping clips on separate tracks** are switched off and locked - they cannot take effect in this mode. Clicking a locked option explains the trade-off and lets you override it (which turns this mode off).
+- **Ignore camera clocks (v1.4.1 / relabeled v2.0.3):** Bypasses Global Matching and shifts each already-organized device track as one rigid block using audio only, preserving existing timeline spacing. Useful when camera clocks jumped (e.g. DST) and tracks are already laid out. While ON, **Fix gradual sync drift**, **Repair dropped frames**, and **Keep overlapping clips on separate tracks** are locked. Located under **Advanced**.
 - **Grouped Atomic Sync (v1.4):** Grouped multi-channel audio and grouped A/V events are analyzed through a single audio-capable primary (the audio member when one exists), then moved, split and rate-matched as one unit while preserving every member's internal offset. Host-verified against VEGAS Pro 2027: VEGAS does not auto-move/split/rate companions, so the applier does it atomically inside one UndoBlock.
 - **Edit-Safe Apply (v1.4.2):** Results are matched back to clips by VEGAS' persistent `EventID` and checked against the position captured at analysis. If you move, trim, split, or delete a clip while a long sync is running, that result is skipped - it is never applied to a different clip that drifted into the old index.
 - **Honest Completion Status (v1.4.2):** The status line reports moved, skipped, and unaligned counts. Partial results say **Completed with warnings** instead of **Success**.
 - **DST Clock-Jump Detection (v1.4.2):** If a source's implied camera clocks differ by about one hour, the run log flags a possible daylight-saving change and points you to **Force audio-only placement (DST)**.
 - **Persistent Settings (v1.4.3):** Your processing toggles and master anchor are restored on the next VEGAS session (stored under `%LOCALAPPDATA%\TellTale\WaveSync\settings.json`).
 - **Engine Health Check (v1.4.3):** The status line shows the extension and native-engine versions. A missing native engine disables **Sync** with a clear reinstall message; a version mismatch is flagged instead of silently reporting **Ready**.
-- **Long-Take / Wedding Support:** Handles recorder takes that are hours long and longer than the footage. Long media is streamed into a compact energy envelope and only small windows are ever loaded into RAM — so a 2-hour ceremony take no longer stalls or exhausts memory.
+- **Long-Take & Long-Form Support:** Handles recorder takes that are hours long and longer than the footage. Long media is streamed into a compact energy envelope and only small windows are ever loaded into RAM - so a two-hour recording no longer stalls or exhausts memory.
 - **Match Validation (NCC):** Envelope correlation scores gate every alignment. Weak or ambiguous matches are left untouched instead of being moved to a wrong position.
 - **Include video clips:** Camera clips on video tracks are analyzed through their embedded scratch audio, so footage can be aligned directly (toggleable).
 - **Fix gradual sync drift:** Uses RANSAC linear regression and dynamic PPM audio resampling to eliminate gradual desync between different recording devices.
 - **Maximum precision (slower):** Parabolic peak interpolation for fractional-sample accuracy (eliminating phase/echo issues). Advanced.
 - **Repair dropped frames:** Automatically splits timeline events at Variable Frame Rate (VFR) camera drop discontinuities (e.g., phone footage).
 - **Ignore background noise:** Optional `-40 dB` noise gate to attenuate quiet room ambience before matching. Advanced.
-- **Master Anchor Selection (Legacy/DST only):** In global matching, relative audio evidence decides alignment, so no master is used and the master selector is hidden. Turn Global matching off (or enable Preserve timeline order) to use the legacy anchor: **Auto (recommended)** picks the longest continuous take, or you can pin the master to any audio **or video** track. The dropdown shows every track with its clip count and longest take.
-- **Crossfade Protection:** If aligned events would overlap on a track (which makes VEGAS insert crossfades), enable **Keep overlapping clips on separate tracks** to automatically add extra tracks of the correct type — video/audio lanes for grouped A/V clips (which move as one unit), audio lanes for audio-only events — so nothing intersects.
-- **Organize Tracks by Device/Folder:** scan timeline media, group clips by recording device or media folder, preview the grouping, then build **one video track per camera** (`CAM n — Name (V)`) plus a **paired audio track** (`CAM n — Name (A)`) when that camera already has a companion audio event, and **one audio track per recorder** (`REC n — Name`). Existing camera audio is moved onto the paired track — never duplicated, copied, or muted. A camera with no companion audio gets only its `(V)` track. The preview lets you rename, include/exclude, merge, or split by folder; the whole pass is one Undo step and original tracks are kept. This operation ignores the **Include video clips** and **Selected clips only** scope toggles. Recommended order: **organize first, then Sync**.
+- **Master Anchor / Locked Reference Track (v2.0.3):** Available in both Global Matching and legacy mode. Leave on **Auto (recommended)** to let all tracks move freely, or pick a specific track (e.g. your external audio recorder) to **lock every clip on that track in place** so only the other tracks move to align to it. Any clip that would fall before `0:00` relative to a locked track is refused cleanly instead of moving the locked track.
+- **Timeline Clock Inspector (v2.0.3):** Click **Inspect Clocks…** for a read-only popup showing each device's clip count, clock source (`Recorded date`, `Timecode`, `File modified`, or `None`), earliest/latest timestamps, span, and which device appears to have recorded first.
+- **Persistent Session Logs (v2.0.3):** Every sync run is automatically saved to a daily rolling log under `%LOCALAPPDATA%\TellTale\WaveSync\wavesync-YYYYMMDD.log` (~2 MB rotation cap, 7-day retention). Click **Open Logs** in the Activity Log header to open the folder directly.
+- **Crossfade Protection:** If aligned events would overlap on a track (which makes VEGAS insert crossfades), enable **Keep overlapping clips on separate tracks** to automatically add extra Sync Lanes of the matching type — video/audio lanes for grouped A/V clips (moved atomically), audio lanes for audio-only events — so nothing intersects.
+- **Organize Tracks by Device:** Scan timeline media, group clips by recording device or media folder, preview the grouping (with clip counts and total runtime per device), then build paired **Video + Audio tracks per camera** (`CAM n — Name (V)/(A)`) and **one audio track per recorder** (`REC n — Name`). Optional checkboxes let you **Remove empty original tracks** (on by default) and **Start each device at 0:00**. The preview also lets you rename, include/exclude, merge, or split by folder; the whole pass is one Undo step. Recommended order: **Organize first, then Sync**.
 - **Cancellable & Memory-Bounded:** The **Stop** button aborts a running analysis, and memory use stays flat even with hundreds of long clips. Video clip audio and crossfade prevention start **ON**; the remaining optional processing toggles start **OFF** so you can enable only what your project needs.
 
 ---
@@ -50,10 +52,10 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 ## Installation
 
 ### Option 1: Windows Installer (Recommended)
-Download and run **`TellTale_WaveSync_Setup_v2.0.2.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
+Download and run **`TellTale_WaveSync_Setup_v2.0.3.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
 
 ### Option 2: Windows MSI
-Download and run **`TellTale_WaveSync_Setup_v2.0.2.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
+Download and run **`TellTale_WaveSync_Setup_v2.0.3.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
 
 > **Note:** the MSI currently targets **VEGAS Pro 2027** only. Use the EXE installer if you need VEGAS 19–22 as well.
 
@@ -68,9 +70,9 @@ WaveSync detects FFmpeg before it starts a sync. If it is missing, the panel off
 
 ---
 
-## Long Takes & Wedding Workflows
+## Long Takes & Long-Form Projects
 
-Wedding/event projects typically contain one long continuous recorder take (often 1–4 hours) plus many short camera clips. TellTale WaveSync is built for that shape:
+Long-form projects typically contain one long continuous recorder take (often 1-4 hours) plus many short camera clips. TellTale WaveSync is built for that shape:
 
 1. **Master anchor:** **Auto (recommended)** picks the event with the longest continuous take, so every short clip is located *inside* the long recording.
 2. **Streaming analysis:** Long takes are decoded in chunks into a 125 Hz log-energy envelope. Only the small window needed for sample-accurate refinement is materialized.
@@ -151,13 +153,13 @@ Run **Organize Tracks by Device/Folder** first, then **Sync**. Keep Global match
 | `Installer/` | Inno Setup (`TellTaleWaveSync_Installer.iss`) and WiX v4 MSI (`TellTaleWaveSync.wxs`) sources |
 | `TestHarness/` | Standalone verifier — `--longtest`, `--ordertest`, `--grouptest`, `--lanetest`, `--canceltest` |
 | `LICENSE` / `NOTICE` | Apache License 2.0 and attribution |
-| `CHANGELOG.md` | Full release history (v1.0 → v2.0.2) |
+| `CHANGELOG.md` | Full release history (v1.0 → v2.0.3) |
 | `WAVESYNC_ROADMAP.md` | Architecture, matching and test-seam plan with gates and non-goals |
 | `WAVESYNC_ROADMAP_TRACKER.csv` | Item-level tracker: status, dependencies, estimates, evidence |
-| `RELEASE_NOTES_v2.0.2.md` | GitHub release body for FFmpeg setup and scoped safety |
+| `RELEASE_NOTES_v2.0.3.md` | GitHub release body for locked references, clock inspector, logs and music sync |
 | `RELEASE_NOTES_v2.0.0.md` | GitHub release body for global matching and trustworthy metadata |
 | `RELEASE_NOTES_v1.4.3.md` | GitHub release body and install notes |
-| `SHA256SUMS.txt` | Checksums for the v2.0.2 installers |
+| `SHA256SUMS.txt` | Checksums for the v2.0.3 installers |
 | `TellTale_WaveSync_Presentation.html` | Offline fullscreen presentation deck |
 | `telltale_wavesync_screenshot.png` | Offscreen-rendered UI screenshot |
 | `TellTale_WaveSync_YouTube_Thumbnail.png` | 1280×720 showcase thumbnail |
@@ -186,7 +188,7 @@ Targets **.NET Framework 4.8** (x64). The build copies `telltale_sync_core.dll` 
 ISCC.exe Installer\TellTaleWaveSync_Installer.iss
 
 # WiX v4
-wix build Installer\TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Installer\Output\TellTale_WaveSync_Setup_v2.0.2.msi
+wix build Installer\TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Installer\Output\TellTale_WaveSync_Setup_v2.0.3.msi
 ```
 
 ---
@@ -195,7 +197,7 @@ wix build Installer\TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o 
 
 ```powershell
 cd vegas_sync_core
-cargo test                      # 118 tests: global graph/fallback, clocks, long-take, source-clock, preserve-order
+cargo test                      # 124 tests: global graph/fallback, clocks, long-take, source-clock, preserve-order
 
 cd ..
 dotnet build TestHarness\TestHarness.csproj -c Release

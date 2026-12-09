@@ -193,6 +193,9 @@ namespace VegasAudioSync.UI
             Finish(false);
         }
 
+        public bool RemoveEmptyTracks => ChkRemoveEmptyTracks != null && ChkRemoveEmptyTracks.IsChecked == true;
+        public bool StartDevicesAtZero => ChkStartAtZero != null && ChkStartAtZero.IsChecked == true;
+
         private void BtnApply_Click(object sender, RoutedEventArgs e)
         {
             Finish(true);
@@ -520,6 +523,41 @@ namespace VegasAudioSync.UI
         public int ClipCount
         {
             get { return Model.ClipCount; }
+        }
+
+        public string ClipsSummary
+        {
+            get
+            {
+                int count = Model.ClipCount;
+                double totalSeconds = 0.0;
+                if (Model.Events != null)
+                {
+                    bool hasVideo = false;
+                    foreach (DeviceEventRef ev in Model.Events)
+                    {
+                        if (ev != null && ev.IsVideoEvent) { hasVideo = true; break; }
+                    }
+                    foreach (DeviceEventRef ev in Model.Events)
+                    {
+                        if (ev == null || ev.LengthSeconds <= 0.0) continue;
+                        // For cameras with paired A+V, sum video events so duration isn't doubled.
+                        if (hasVideo && !ev.IsVideoEvent) continue;
+                        totalSeconds += ev.LengthSeconds;
+                    }
+                }
+                if (totalSeconds < 1.0)
+                {
+                    return count.ToString();
+                }
+                TimeSpan ts = TimeSpan.FromSeconds(totalSeconds);
+                string dur = ts.TotalHours >= 1.0
+                    ? string.Format("{0}h {1:00}m", (int)ts.TotalHours, ts.Minutes)
+                    : ts.TotalMinutes >= 1.0
+                        ? string.Format("{0}m {1:00}s", (int)ts.TotalMinutes, ts.Seconds)
+                        : string.Format("{0}s", (int)Math.Round(ts.TotalSeconds));
+                return count + " \u00B7 " + dur;
+            }
         }
 
         public string Evidence

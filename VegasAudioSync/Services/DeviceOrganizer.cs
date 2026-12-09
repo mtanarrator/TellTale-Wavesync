@@ -435,18 +435,25 @@ namespace VegasAudioSync.Services
         public static DeviceApplyResult Apply(
             Vegas vegas,
             DeviceScanResult scan,
-            Action<string> log)
+            Action<string> log,
+            bool removeEmptyOriginalTracks = false,
+            bool startDevicesAtZero = false)
         {
             if (vegas == null || vegas.Project == null)
                 throw new InvalidOperationException("No active VEGAS project loaded.");
 
             var result = new DeviceApplyResult();
 
-            // Persistent VEGAS EventIDs survive event reordering, so they are the
-            // only safe way to find the clips the scan saw.
+            // Record original tracks that currently hold events so we can optionally
+            // remove any that become empty after organizing.
+            var originalTracks = new HashSet<Track>();
             var liveEvents = new Dictionary<long, TrackEvent>();
             foreach (Track track in vegas.Project.Tracks)
             {
+                if (track.Events.Count > 0)
+                {
+                    originalTracks.Add(track);
+                }
                 foreach (TrackEvent ev in track.Events)
                 {
                     liveEvents[ev.EventID] = ev;
@@ -521,6 +528,30 @@ namespace VegasAudioSync.Services
 
                             if (result.EventsMoved > movedBefore || alreadyInPlace)
                             {
+                                if (startDevicesAtZero && live.Count > 0)
+                                {
+                                    Timecode earliest = Timecode.FromMilliseconds(double.MaxValue);
+                                    bool foundStart = false;
+                                    foreach (LiveRef item in live)
+                                    {
+                                        if (item.Event == null) continue;
+                                        if (!foundStart || item.Event.Start < earliest)
+                                        {
+                                            earliest = item.Event.Start;
+                                            foundStart = true;
+                                        }
+                                    }
+                                    if (foundStart && earliest.ToMilliseconds() > 1.0)
+                                    {
+                                        foreach (LiveRef item in live)
+                                        {
+                                            if (item.Event == null) continue;
+                                            Timecode shifted = item.Event.Start - earliest;
+                                            if (shifted.ToMilliseconds() < 0.0) shifted = Timecode.FromMilliseconds(0.0);
+                                            item.Event.Start = shifted;
+                                        }
+                                    }
+                                }
                                 result.GroupsApplied++;
                             }
                             else
@@ -535,6 +566,31 @@ namespace VegasAudioSync.Services
                             result.GroupsSkipped++;
                             AddWarning(result, log,
                                 $"Device '{SafeTrackName(group.Name)}': {ex.Message}; group skipped.");
+                        }
+                    }
+                    if (removeEmptyOriginalTracks)
+                    {
+                        var toRemove = new List<Track>();
+                        foreach (Track track in originalTracks)
+                        {
+                            if (track == null || track.Events.Count > 0) continue;
+                            if (!string.IsNullOrEmpty(track.Name) && targetTrackNames.Contains(track.Name)) continue;
+                            toRemove.Add(track);
+                        }
+                        int removed = 0;
+                        foreach (Track track in toRemove)
+                        {
+                            if (vegas.Project.Tracks.Count <= 1) break;
+                            try
+                            {
+                                vegas.Project.Tracks.Remove(track);
+                                removed++;
+                            }
+                            catch { }
+                        }
+                        if (removed > 0 && log != null)
+                        {
+                            log($"Removed {removed} empty original track(s).");
                         }
                     }
                 }

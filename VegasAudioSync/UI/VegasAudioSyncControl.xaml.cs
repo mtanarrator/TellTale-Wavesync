@@ -135,9 +135,9 @@ namespace VegasAudioSync.UI
 
             if (MasterAnchorCard != null)
             {
-                // Global matching does not need a master take. Hide the legacy
-                // selector rather than implying that an anchor competes with the graph.
-                MasterAnchorCard.Visibility = globalOn ? Visibility.Collapsed : Visibility.Visible;
+                // Always visible: in Global Matching, picking a specific track locks
+                // that track in place so only the other tracks move to align to it.
+                MasterAnchorCard.Visibility = Visibility.Visible;
             }
         }
 
@@ -902,6 +902,7 @@ namespace VegasAudioSync.UI
             BtnRefresh.IsEnabled = false;
             BtnCancel.IsEnabled = true;
             SetStatus("Scanning project media…", StatusReadyColor);
+            PrgSync.IsIndeterminate = true;
             ResultSummaryCard.Visibility = Visibility.Collapsed;
             TxtResultSummary.Text = string.Empty;
 
@@ -921,6 +922,7 @@ namespace VegasAudioSync.UI
 
                 ThrowIfProjectChanged(scanGeneration);
                 BtnCancel.IsEnabled = false;
+                PrgSync.IsIndeterminate = false;
 
                 if (scan == null || scan.Groups == null || scan.Groups.Count == 0)
                 {
@@ -935,7 +937,23 @@ namespace VegasAudioSync.UI
                     AppendLog($"Scan warnings: {scan.Warnings.Count}; see the notes above.");
                 }
 
-                var dialog = new DeviceOrganizerDialog(scan) { Owner = Window.GetWindow(this) };
+                var dialog = new DeviceOrganizerDialog(scan);
+                Window wpfOwner = Window.GetWindow(this);
+                if (wpfOwner != null)
+                {
+                    dialog.Owner = wpfOwner;
+                }
+                else
+                {
+                    // Hosted inside VEGAS Pro's Win32/WinForms dock: bind the WPF modal
+                    // dialog to VEGAS's main HWND so it can never open hidden behind VEGAS.
+                    IntPtr hostHwnd = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+                    if (hostHwnd != IntPtr.Zero)
+                    {
+                        new System.Windows.Interop.WindowInteropHelper(dialog).Owner = hostHwnd;
+                    }
+                    dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                }
                 if (dialog.ShowDialog() != true)
                 {
                     SetStatus("Device organization cancelled.", StatusReadyColor);
@@ -952,7 +970,9 @@ namespace VegasAudioSync.UI
                     result = DeviceOrganizer.Apply(
                         _vegas,
                         plan,
-                        msg => AppendLog(msg));
+                        msg => AppendLog(msg),
+                        removeEmptyOriginalTracks: dialog.RemoveEmptyTracks,
+                        startDevicesAtZero: dialog.StartDevicesAtZero);
                 }
                 catch (Exception ex)
                 {
@@ -993,9 +1013,112 @@ namespace VegasAudioSync.UI
             finally
             {
                 _syncInProgress = false;
+                PrgSync.IsIndeterminate = false;
+                PrgSync.Value = 0;
                 BtnSync.IsEnabled = _engineAvailable;
                 BtnRefresh.IsEnabled = true;
                 BtnOrganizeDevices.IsEnabled = true;
+                if (BtnInspectClocks != null) BtnInspectClocks.IsEnabled = true;
+                BtnCancel.IsEnabled = false;
+                _cancelRequested = false;
+            }
+        }
+
+        private async void BtnInspectClocks_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vegas == null || _vegas.Project == null)
+            {
+                MessageBox.Show("Please open a VEGAS Pro project first.", "TellTale WaveSync", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (_syncInProgress)
+            {
+                SetStatus("Finish the current operation before inspecting clocks.", StatusWarningColor);
+                return;
+            }
+
+            _cancelRequested = false;
+            int scanGeneration = _projectGeneration;
+            _syncInProgress = true;
+            if (BtnInspectClocks != null) BtnInspectClocks.IsEnabled = false;
+            BtnOrganizeDevices.IsEnabled = false;
+            BtnSync.IsEnabled = false;
+            BtnRefresh.IsEnabled = false;
+            BtnCancel.IsEnabled = true;
+            PrgSync.IsIndeterminate = true;
+            SetStatus("Inspecting media clocks…", StatusReadyColor);
+
+            try
+            {
+                string ffmpegBin = _cachedFfmpegPath;
+                if (string.IsNullOrEmpty(ffmpegBin) || !File.Exists(ffmpegBin))
+                {
+                    ffmpegBin = await Task.Run(() => FfmpegLocator.Find(_cachedFfmpegPath));
+                    _cachedFfmpegPath = ffmpegBin;
+                }
+
+                SyncTaskRequest request = TimelineExtractor.ExtractFromVegas(
+                    _vegas,
+                    false,
+                    true,
+                    msg => AppendLog(msg),
+                    null,
+                    ffmpegBin,
+                    skipFfprobe: true);
+
+                if (request.Tracks.Count == 0)
+                {
+                    SetStatus("No media events found on the timeline.", StatusWarningColor);
+                    return;
+                }
+
+                await Task.Run(() => TimelineExtractor.EnrichMetadataInBackground(
+                    request,
+                    ffmpegBin,
+                    msg => AppendLog(msg),
+                    () => _cancelRequested));
+
+                ThrowIfProjectChanged(scanGeneration);
+                PrgSync.IsIndeterminate = false;
+                BtnCancel.IsEnabled = false;
+                SetStatus("Clock inspection ready.", StatusReadyColor);
+
+                var dialog = new ClockInspectorDialog(request);
+                Window wpfOwner = Window.GetWindow(this);
+                if (wpfOwner != null)
+                {
+                    dialog.Owner = wpfOwner;
+                }
+                else
+                {
+                    IntPtr hostHwnd = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+                    if (hostHwnd != IntPtr.Zero)
+                    {
+                        new System.Windows.Interop.WindowInteropHelper(dialog).Owner = hostHwnd;
+                    }
+                    dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                }
+                dialog.ShowDialog();
+            }
+            catch (OperationCanceledException)
+            {
+                SetStatus("Clock inspection cancelled.", StatusReadyColor);
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Could not inspect clocks.", StatusErrorColor);
+                AppendLog("ERROR: " + ex);
+            }
+            finally
+            {
+                _syncInProgress = false;
+                PrgSync.IsIndeterminate = false;
+                PrgSync.Value = 0;
+                BtnSync.IsEnabled = _engineAvailable;
+                BtnRefresh.IsEnabled = true;
+                BtnOrganizeDevices.IsEnabled = true;
+                if (BtnInspectClocks != null) BtnInspectClocks.IsEnabled = true;
                 BtnCancel.IsEnabled = false;
                 _cancelRequested = false;
             }
@@ -1241,12 +1364,6 @@ namespace VegasAudioSync.UI
                 // A video track can only be the master if its clips are analyzed,
                 // so enable that automatically instead of silently falling back.
                 var masterChoice = (CmbMasterTrack.SelectedItem as ComboBoxItem)?.Tag as MasterChoice;
-                if (globalMatching)
-                {
-                    // Global matching uses relative audio evidence only. Do not
-                    // send a hidden master selection as an invisible pin.
-                    masterChoice = null;
-                }
 
                 if (masterChoice != null && masterChoice.IsVideo && !includeVideo)
                 {
@@ -1308,17 +1425,48 @@ namespace VegasAudioSync.UI
                     AppendLog(DstDisplayName + " enabled: recorded timestamps are ignored for placement, so camera clock jumps cannot move or reorder clips; no tracks will be added.");
                 }
 
-                if (!globalMatching)
+                // Persist a structured run header in the rolling session log.
+                try
                 {
-                    if (masterChoice != null && !string.IsNullOrEmpty(masterChoice.TrackId))
+                    string extVer = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
+                    string engVer = _engine != null ? (_engine.GetEngineVersion() ?? "unknown") : "unknown";
+                    string projName = "(untitled)";
+                    try
                     {
-                        request.MasterTrackId = masterChoice.TrackId;
-                        AppendLog($"Master anchor locked to {masterChoice.TrackId} (longest take on that track).");
+                        if (!string.IsNullOrWhiteSpace(_vegas?.Project?.FilePath))
+                        {
+                            projName = Path.GetFileName(_vegas.Project.FilePath);
+                        }
+                    }
+                    catch { }
+
+                    int totalEvents = 0;
+                    foreach (var t in request.Tracks)
+                    {
+                        totalEvents += t.Events != null ? t.Events.Count : 0;
+                    }
+
+                    string pathLabel = (request.Options.GlobalMatching && !request.Options.PreserveTimelineOrder) ? "global" : "legacy";
+                    SessionLogWriter.Default.WriteLine(
+                        $"=== WaveSync Run {DateTime.Now:yyyy-MM-dd HH:mm:ss} | ext {extVer} | engine {engVer} | project '{projName}' | tracks={request.Tracks.Count} events={totalEvents} | path={pathLabel} selectedOnly={selectedOnly} includeVideo={includeVideo} drift={request.Options.DetectDrift} vfr={request.Options.DetectDiscontinuities} ignoreClocks={preserveOrder} timeSource={request.Options.TimeSource} clipOrder={request.Options.ClipOrder} ===");
+                }
+                catch { }
+
+                if (masterChoice != null && !string.IsNullOrEmpty(masterChoice.TrackId))
+                {
+                    request.MasterTrackId = masterChoice.TrackId;
+                    if (globalMatching)
+                    {
+                        AppendLog($"Reference track locked in place: {masterChoice.TrackId} (only other tracks will move).");
                     }
                     else
                     {
-                        AppendLog("Master anchor: Auto (recommended) — longest continuous take.");
+                        AppendLog($"Master anchor locked to {masterChoice.TrackId} (longest take on that track).");
                     }
+                }
+                else if (!globalMatching)
+                {
+                    AppendLog("Master anchor: Auto (recommended) — longest continuous take.");
                 }
 
                 int eventCount = 0;
@@ -1470,6 +1618,8 @@ namespace VegasAudioSync.UI
             finally
             {
                 _syncInProgress = false;
+                PrgSync.IsIndeterminate = false;
+                PrgSync.Value = 0;
                 BtnSync.IsEnabled = _engineAvailable;
                 BtnRefresh.IsEnabled = true;
                 BtnOrganizeDevices.IsEnabled = true;
@@ -1614,7 +1764,9 @@ namespace VegasAudioSync.UI
             }
 
             string timestamp = DateTime.Now.ToString("HH:mm:ss");
-            _pendingLogLines.Enqueue($"[{timestamp}] {message}");
+            string formatted = $"[{timestamp}] {message}";
+            _pendingLogLines.Enqueue(formatted);
+            SessionLogWriter.Default.WriteLine(formatted);
 
             // Bound the pending queue too: a burst (1,000-clip apply) must not grow
             // memory between flushes.
@@ -1717,6 +1869,23 @@ namespace VegasAudioSync.UI
                     Source = PageScroller
                 });
                 e.Handled = true;
+            }
+        }
+
+        private void BtnOpenLogFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string dir = SessionLogWriter.Default.LogDirectory;
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                System.Diagnostics.Process.Start("explorer.exe", dir);
+            }
+            catch (Exception ex)
+            {
+                AppendLog("Could not open log folder: " + ex.Message);
             }
         }
 

@@ -32,7 +32,7 @@ namespace VegasAudioSync.Services
         /// whole to adjacent Sync Lanes of each member's source track, preserving
         /// TrackEventGroup membership (and re-grouping defensively if the host drops it).
         /// </summary>
-        private const bool EnableGroupLaneMove = false;
+        private const bool EnableGroupLaneMove = true;
 
         /// <summary>Jumps larger than this are treated as a bad measurement and clamped.</summary>
         private const double MaxStepJumpSeconds = 10.0;
@@ -1451,15 +1451,28 @@ namespace VegasAudioSync.Services
             int eventsRelocated = 0;
             bool groupPinnedNotice = false;
 
+            // Snapshot stable lane base names before inserting any tracks (which shifts
+            // Track.Index) so two unnamed tracks never share "Video (Sync Lane 2)".
+            var baseNameByTrack = new Dictionary<Track, string>();
+            foreach (Track t in trackSnapshot)
+            {
+                if (!t.IsValid()) continue;
+                baseNameByTrack[t] = string.IsNullOrEmpty(t.Name)
+                    ? $"{(t.IsVideo() ? "Video" : "Audio")} {t.Index + 1}"
+                    : t.Name;
+            }
+            var lastInsertedLaneBySource = new Dictionary<Track, Track>();
+
             // Guarded group-atomic lane assignment: one lane index per fully moved
-            // group, applied to each member's own source track. Off by default until
-            // the VEGAS host behavior for grouped track reassignment is validated.
+            // group, applied to each member's own source track.
             if (EnableGroupLaneMove && movedGroupUnits != null && movedGroupUnits.Count > 0)
             {
                 RelocateGroupUnits(
                     vegas,
                     movedGroupUnits,
                     changedVegasEventIds,
+                    baseNameByTrack,
+                    lastInsertedLaneBySource,
                     logCallback,
                     ref lanesCreated,
                     ref eventsRelocated);
@@ -1542,9 +1555,14 @@ namespace VegasAudioSync.Services
                 logCallback?.Invoke(
                     $"  Track {track.Index + 1} '{track.Name}' has overlapping events; creating {laneCount - 1} extra {(track.IsVideo() ? "video" : "audio")} lane(s).");
 
-                string baseName = string.IsNullOrEmpty(track.Name)
-                    ? (track.IsVideo() ? "Video" : "Audio")
-                    : track.Name;
+                string baseName;
+                if (!baseNameByTrack.TryGetValue(track, out baseName))
+                {
+                    baseName = string.IsNullOrEmpty(track.Name)
+                        ? $"{(track.IsVideo() ? "Video" : "Audio")} {track.Index + 1}"
+                        : track.Name;
+                    baseNameByTrack[track] = baseName;
+                }
 
                 int lanesForThisTrack = 0;
                 for (int laneIndex = 1; laneIndex < laneCount; laneIndex++)
@@ -1555,23 +1573,24 @@ namespace VegasAudioSync.Services
                         break;
                     }
 
-                    // Reuse a lane created by an earlier run when it is still free.
-                    Track newTrack = FindReusableLane(vegas, track, baseName, laneIndex + 1, lanes[laneIndex]);
+                    bool created;
+                    Track newTrack = GetOrCreateLane(
+                        vegas,
+                        track,
+                        baseName,
+                        laneIndex + 1,
+                        lanes[laneIndex],
+                        lastInsertedLaneBySource,
+                        out created,
+                        logCallback);
                     if (newTrack == null)
                     {
-                        try
-                        {
-                            newTrack = InsertAdjacentTrack(vegas, track);
-                        }
-                        catch (Exception ex)
-                        {
-                            logCallback?.Invoke($"  WARNING: could not create an extra track: {ex.Message}");
-                            break;
-                        }
-
+                        break;
+                    }
+                    if (created)
+                    {
                         lanesForThisTrack++;
                         lanesCreated++;
-                        TryCopyTrackSettings(track, newTrack, laneIndex + 1);
                     }
 
                     foreach (var ev in lanes[laneIndex])
@@ -1622,6 +1641,8 @@ namespace VegasAudioSync.Services
             Vegas vegas,
             List<List<TrackEvent>> movedGroupUnits,
             HashSet<long> changedVegasEventIds,
+            Dictionary<Track, string> baseNameByTrack,
+            Dictionary<Track, Track> lastInsertedLaneBySource,
             Action<string> logCallback,
             ref int lanesCreated,
             ref int eventsRelocated)
@@ -1754,11 +1775,23 @@ namespace VegasAudioSync.Services
 
             if (maxLaneUsed <= 0) return;
 
-            int relocated = 0;
+            // Process units in ascending lane order so Sync Lane 2, 3, 4... are
+            // created and stacked sequentially below their source track.
+            var relocateOrder = new List<int>(units.Count);
             for (int u = 0; u < units.Count; u++)
             {
+                if (laneByUnit[u] > 0) relocateOrder.Add(u);
+            }
+            relocateOrder.Sort((a, b) =>
+            {
+                int cmp = laneByUnit[a].CompareTo(laneByUnit[b]);
+                return cmp != 0 ? cmp : a.CompareTo(b);
+            });
+
+            int relocated = 0;
+            foreach (int u in relocateOrder)
+            {
                 int laneNumber = laneByUnit[u] + 1;
-                if (laneByUnit[u] <= 0) continue;
                 if (laneNumber - 1 > MaxLanesPerTrack)
                 {
                     logCallback?.Invoke("  WARNING: group lane limit reached; some grouped overlaps remain.");
@@ -1778,8 +1811,25 @@ namespace VegasAudioSync.Services
                     TrackEvent member = pair.Item1;
                     Track sourceTrack = pair.Item2;
 
+                    string baseName;
+                    if (!baseNameByTrack.TryGetValue(sourceTrack, out baseName))
+                    {
+                        baseName = string.IsNullOrEmpty(sourceTrack.Name)
+                            ? $"{(sourceTrack.IsVideo() ? "Video" : "Audio")} {sourceTrack.Index + 1}"
+                            : sourceTrack.Name;
+                        baseNameByTrack[sourceTrack] = baseName;
+                    }
+
                     bool created;
-                    Track lane = GetOrCreateLane(vegas, sourceTrack, laneNumber, units[u], out created, logCallback);
+                    Track lane = GetOrCreateLane(
+                        vegas,
+                        sourceTrack,
+                        baseName,
+                        laneNumber,
+                        new List<TrackEvent> { member },
+                        lastInsertedLaneBySource,
+                        out created,
+                        logCallback);
                     if (lane == null) continue;
                     if (created)
                     {
@@ -1851,28 +1901,54 @@ namespace VegasAudioSync.Services
         }
 
         /// <summary>
-        /// Returns the lane track for <paramref name="laneNumber"/> on the source track,
-        /// reusing a lane from an earlier run or creating and configuring a new one.
+        /// Returns a free lane track for <paramref name="sourceTrack"/> starting at
+        /// <paramref name="requestedLaneNumber"/>. Reuses an existing lane when free;
+        /// if a lane with that name already exists and is occupied, advances the lane
+        /// number instead of creating duplicate identically named tracks.
         /// </summary>
         private static Track GetOrCreateLane(
             Vegas vegas,
             Track sourceTrack,
-            int laneNumber,
+            string baseName,
+            int requestedLaneNumber,
             List<TrackEvent> movingEvents,
+            Dictionary<Track, Track> lastInsertedLaneBySource,
             out bool created,
             Action<string> logCallback)
         {
             created = false;
-            string baseName = string.IsNullOrEmpty(sourceTrack.Name)
-                ? (sourceTrack.IsVideo() ? "Video" : "Audio")
-                : sourceTrack.Name;
+            int laneNumber = Math.Max(2, requestedLaneNumber);
+            int maxLaneNumber = MaxLanesPerTrack + 1;
 
-            Track lane = FindReusableLane(vegas, sourceTrack, baseName, laneNumber, movingEvents);
-            if (lane != null) return lane;
+            while (laneNumber <= maxLaneNumber)
+            {
+                bool nameExists;
+                Track reusable = FindReusableLane(vegas, sourceTrack, baseName, laneNumber, movingEvents, out nameExists);
+                if (reusable != null) return reusable;
+                if (!nameExists) break;
+                laneNumber++;
+            }
 
+            if (laneNumber > maxLaneNumber)
+            {
+                logCallback?.Invoke($"  WARNING: lane limit reached on '{baseName}'; some overlaps remain.");
+                return null;
+            }
+
+            Track anchorTrack = sourceTrack;
+            if (lastInsertedLaneBySource != null)
+            {
+                Track previous;
+                if (lastInsertedLaneBySource.TryGetValue(sourceTrack, out previous) && previous != null && previous.IsValid())
+                {
+                    anchorTrack = previous;
+                }
+            }
+
+            Track lane;
             try
             {
-                lane = InsertAdjacentTrack(vegas, sourceTrack);
+                lane = InsertAdjacentTrack(vegas, anchorTrack);
             }
             catch (Exception ex)
             {
@@ -1881,7 +1957,11 @@ namespace VegasAudioSync.Services
             }
 
             created = true;
-            TryCopyTrackSettings(sourceTrack, lane, laneNumber);
+            TryCopyTrackSettings(sourceTrack, lane, baseName, laneNumber);
+            if (lastInsertedLaneBySource != null)
+            {
+                lastInsertedLaneBySource[sourceTrack] = lane;
+            }
             return lane;
         }
 
@@ -1889,16 +1969,18 @@ namespace VegasAudioSync.Services
 
         /// <summary>
         /// Looks for a track created by an earlier sync run that can host the given
-        /// events without overlapping anything already on it. Reusing lanes keeps
-        /// repeated synchronizations from accumulating duplicate tracks.
+        /// events without overlapping anything already on it. Reports via
+        /// <paramref name="nameExists"/> whether any track already uses that lane name.
         /// </summary>
         private static Track FindReusableLane(
             Vegas vegas,
             Track sourceTrack,
             string baseName,
             int laneNumber,
-            List<TrackEvent> events)
+            List<TrackEvent> events,
+            out bool nameExists)
         {
+            nameExists = false;
             string expectedName = $"{baseName} (Sync Lane {laneNumber})";
 
             foreach (Track candidate in vegas.Project.Tracks)
@@ -1907,6 +1989,7 @@ namespace VegasAudioSync.Services
                 if (candidate.IsVideo() != sourceTrack.IsVideo()) continue;
                 if (!string.Equals(candidate.Name, expectedName, StringComparison.OrdinalIgnoreCase)) continue;
 
+                nameExists = true;
                 bool free = true;
                 foreach (TrackEvent existing in candidate.Events)
                 {
@@ -1931,15 +2014,19 @@ namespace VegasAudioSync.Services
             return null;
         }
 
-        private static void TryCopyTrackSettings(Track source, Track target, int laneNumber)
+        private static void TryCopyTrackSettings(Track source, Track target, string baseName, int laneNumber)
         {
-            string baseName = string.IsNullOrEmpty(source.Name)
-                ? (source.IsVideo() ? "Video" : "Audio")
-                : source.Name;
+            if (string.IsNullOrEmpty(baseName))
+            {
+                baseName = string.IsNullOrEmpty(source.Name)
+                    ? (source.IsVideo() ? "Video" : "Audio")
+                    : source.Name;
+            }
 
             try { target.Name = $"{baseName} (Sync Lane {laneNumber})"; } catch { }
-            try { target.Mute = source.Mute; } catch { }
-            try { target.Solo = source.Solo; } catch { }
+            // Do not copy Mute/Solo onto newly created Sync Lanes: inheriting Mute
+            // from a muted scratch track makes relocated takes appear retroactively
+            // muted on the timeline.
             try
             {
                 var bus = source.BusTrack;
