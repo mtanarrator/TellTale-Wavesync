@@ -3,6 +3,8 @@
 Status: active · Created 2026-12-07 · Baseline: v2.0.2 (commit `762203f`) + UI commit `4700687`
 Tracker: [`WAVESYNC_ROADMAP_TRACKER.csv`](WAVESYNC_ROADMAP_TRACKER.csv)
 
+2.0.3 published 2026-12-09: GitHub release and Gumroad are live; the website deploy is in flight.
+
 This roadmap fixes the debts identified in the architecture review, in dependency order.
 It is deliberately not a feature roadmap. Every item has an exit criterion that can be
 checked from a command, a test, or a release artifact — not from opinion.
