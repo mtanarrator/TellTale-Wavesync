@@ -155,8 +155,6 @@ Run **Organize Tracks by Device/Folder** first, then **Sync**. Keep Global match
 | `LICENSE` / `NOTICE` | Apache License 2.0 and attribution |
 | `CHANGELOG.md` | Full release history (v1.0 → v2.0.3) |
 | `RELEASE_NOTES_v2.0.3.md` | GitHub release body for locked references, clock inspector, logs and music sync |
-| `RELEASE_NOTES_v2.0.0.md` | GitHub release body for global matching and trustworthy metadata |
-| `RELEASE_NOTES_v1.4.3.md` | GitHub release body and install notes |
 | `SHA256SUMS.txt` | Checksums for the v2.0.3 installers |
 | `TellTale_WaveSync_Presentation.html` | Offline fullscreen presentation deck |
 | `telltale_wavesync_screenshot.png` | Offscreen-rendered UI screenshot |
