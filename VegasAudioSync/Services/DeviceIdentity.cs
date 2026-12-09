@@ -21,7 +21,7 @@ namespace VegasAudioSync.Services
             public int Confidence;
         }
 
-        // Leading project token, e.g. "03_wesele_" in "03_wesele_Sony A7 III 001.MP4".
+        // Leading project token, e.g. "03_project_" in "03_project_Sony A7 III 001.MP4".
         private static readonly Regex ProjectToken =
             new Regex(@"^\d{1,4}_[^_]+_", RegexOptions.CultureInvariant);
 
@@ -290,7 +290,7 @@ namespace VegasAudioSync.Services
 
         /// <summary>
         /// Existing heuristic: letters (and underscores) before the first digit,
-        /// e.g. C0001 -> C, GH010001 -> GH, DJI_0001 -> DJI, Tascam_wesele_... -> Tascam_wesele.
+        /// e.g. C0001 -> C, GH010001 -> GH, DJI_0001 -> DJI, Tascam_project_... -> Tascam_project.
         /// </summary>
         private static string LeadingLetters(string value)
         {
@@ -325,7 +325,7 @@ namespace VegasAudioSync.Services
 
         /// <summary>
         /// Returns the part of the folder leaf that follows the device name,
-        /// e.g. base "Tascam_wesele" + leaf "Tascam_wesele_audio1" -> "audio1".
+        /// e.g. base "Tascam_project" + leaf "Tascam_project_audio1" -> "audio1".
         /// </summary>
         private static string ExtractSuffix(string baseDisplay, string leaf)
         {

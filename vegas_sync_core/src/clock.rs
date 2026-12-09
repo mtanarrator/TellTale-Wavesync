@@ -483,11 +483,11 @@ mod tests {
     #[test]
     fn stale_2018_device_is_untrusted_and_loses_its_epoch() {
         let options = SyncOptions::default();
-        let mut stale = with_recorded(event("a7-1", Some("sony a7 iii|03_wesele")), EPOCH_2018);
+        let mut stale = with_recorded(event("a7-1", Some("sony a7 iii|03_project")), EPOCH_2018);
         stale.timecode_seconds = Some(12.5);
-        let fx3_a = with_recorded(event("fx3-1", Some("sony fx3|03_wesele")), EPOCH_2026);
+        let fx3_a = with_recorded(event("fx3-1", Some("sony fx3|03_project")), EPOCH_2026);
         let mut fx3_b = with_recorded(
-            event("fx3-2", Some("sony fx3|03_wesele")),
+            event("fx3-2", Some("sony fx3|03_project")),
             EPOCH_2026 + 60.0,
         );
         fx3_b.timecode_seconds = Some(13.0);
@@ -515,7 +515,7 @@ mod tests {
 
         let untrusted = untrusted_sources(&events, &options);
         assert_eq!(untrusted.len(), 1);
-        assert!(untrusted.contains("src:sony a7 iii|03_wesele"));
+        assert!(untrusted.contains("src:sony a7 iii|03_project"));
     }
 
     #[test]

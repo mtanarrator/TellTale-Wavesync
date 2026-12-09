@@ -125,7 +125,7 @@ Both controls are in **Advanced** and persist between sessions:
 ### Device identity
 
 - Cameras are named from camera metadata or the model token in their filenames — for example **Sony A7 III** and **Sony FX3** — instead of relying only on the folder name.
-- Recorders keep their folder identity, so two Tascam folders stay separate: **Tascam_wesele (audio1)** and **Tascam_wesele (audio2)**.
+- Recorders keep their folder identity, so two Tascam folders stay separate: **Tascam_project (audio1)** and **Tascam_project (audio2)**.
 - **Organize Tracks by Device/Folder before Sync** is recommended. Each device gets its own correctly named track, and Sync sees one source per device.
 - A camera's video stays on its `(V)` track. If the project already has companion camera audio, the organizer places it on the paired `(A)` track. Audio is never duplicated, copied, or muted; cameras without companion audio get only `(V)`.
 
