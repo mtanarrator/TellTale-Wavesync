@@ -533,6 +533,14 @@ namespace VegasAudioSync.UI
             _cancelRequested = false;
 
             ResetProjectState();
+            // Reset per-project edge-case overrides when switching projects so a previous
+            // project's "Ignore camera clocks" or "Selected clips only" never silently trips
+            // up a new project.
+            if (_settings != null)
+            {
+                _settings.PreserveTimelineOrder = false;
+                _settings.SelectedOnly = false;
+            }
             ApplySettingsToUi();
             RefreshTimelineTracks();
 
@@ -1073,11 +1081,13 @@ namespace VegasAudioSync.UI
                     return;
                 }
 
+                string calVersion = _vegas != null ? _vegas.Version : null;
                 await Task.Run(() => TimelineExtractor.EnrichMetadataInBackground(
                     request,
                     ffmpegBin,
                     msg => AppendLog(msg),
-                    () => _cancelRequested));
+                    () => _cancelRequested,
+                    calVersion));
 
                 ThrowIfProjectChanged(scanGeneration);
                 PrgSync.IsIndeterminate = false;
@@ -1354,6 +1364,7 @@ namespace VegasAudioSync.UI
             ResultSummaryCard.Visibility = Visibility.Collapsed;
             TxtResultSummary.Text = string.Empty;
 
+            VegasNativeAudioService.NativeAudioSession nativeAudioSession = null;
             try
             {
                 bool selectedOnly = ChkSelectedOnly.IsChecked == true;
@@ -1402,11 +1413,13 @@ namespace VegasAudioSync.UI
 
                 // Probe container timecode & creation_time off the UI thread so VEGAS stays responsive.
                 SetStatus("Probing media metadata...", StatusReadyColor);
+                string calVersion = _vegas != null ? _vegas.Version : null;
                 await Task.Run(() => TimelineExtractor.EnrichMetadataInBackground(
                     request,
                     ffmpegBin,
                     msg => AppendLog(msg),
-                    () => _cancelRequested));
+                    () => _cancelRequested,
+                    calVersion));
                 ThrowIfProjectChanged(analysisGeneration);
 
                 // Apply UI options
@@ -1471,6 +1484,52 @@ namespace VegasAudioSync.UI
 
                 int eventCount = 0;
                 foreach (var t in request.Tracks) eventCount += t.Events.Count;
+
+                // Hybrid VEGAS-native audio layer (up to 12 hours total audio).
+                if (ChkUseVegasNativeAudio.IsChecked == true && eventCount > 0)
+                {
+                    double totalDur = VegasNativeAudioService.ComputeTotalDurationSeconds(request);
+                    if (totalDur > VegasNativeAudioService.MaxTotalDurationSeconds)
+                    {
+                        AppendLog($"Total audio duration ({VegasNativeAudioService.FormatDuration(totalDur)}) exceeds 12h native limit; using FFmpeg streaming.");
+                    }
+                    else if (totalDur > 0.0)
+                    {
+                        bool proceedNative = true;
+                        if (_settings == null || !_settings.SuppressNativeAudioWarning)
+                        {
+                            long estBytes = VegasNativeAudioService.EstimateRequiredBytes(_vegas, request);
+                            var dlg = new NativeAudioConfirmDialog(
+                                VegasNativeAudioService.FormatBytes(estBytes),
+                                VegasNativeAudioService.FormatDuration(totalDur),
+                                eventCount);
+                            bool? dlgRes = dlg.ShowDialog();
+                            if (dlgRes != true)
+                            {
+                                SetStatus("Sync cancelled.", StatusWarningColor);
+                                AppendLog("Sync cancelled by user.");
+                                return;
+                            }
+                            proceedNative = dlg.UseNativeAudio;
+                            if (proceedNative && dlg.DontShowAgain && _settings != null)
+                            {
+                                _settings.SuppressNativeAudioWarning = true;
+                                UserSettingsStore.Save(_settings);
+                            }
+                        }
+
+                        if (proceedNative)
+                        {
+                            SetStatus("Rendering exact VEGAS audio...", StatusReadyColor);
+                            nativeAudioSession = VegasNativeAudioService.PrepareNativeAudio(
+                                _vegas,
+                                request,
+                                msg => AppendLog(msg),
+                                () => _cancelRequested);
+                            ThrowIfProjectChanged(analysisGeneration);
+                        }
+                    }
+                }
 
                 AppendLog($"Queued {eventCount} event(s) across {request.Tracks.Count} track(s). Launching native sync core...");
                 AppendLog($"Using extraction binary: '{ffmpegBin}'");
@@ -1617,6 +1676,14 @@ namespace VegasAudioSync.UI
             }
             finally
             {
+                if (nativeAudioSession != null)
+                {
+                    nativeAudioSession.Dispose();
+                    if (nativeAudioSession.UsedNativeAudio)
+                    {
+                        AppendLog("Cleaned up temporary native VEGAS WAV files.");
+                    }
+                }
                 _syncInProgress = false;
                 PrgSync.IsIndeterminate = false;
                 PrgSync.Value = 0;

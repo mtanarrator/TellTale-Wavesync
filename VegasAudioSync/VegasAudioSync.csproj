@@ -16,8 +16,8 @@
     <Copyright>Copyright (c) 2026 TellTale FX (Apache-2.0)</Copyright>
     <PackageProjectUrl>https://www.telltale.video</PackageProjectUrl>
     <RepositoryUrl>https://github.com/mtanarrator/TellTale-Wavesync</RepositoryUrl>
-    <Version>2.0.4</Version>
-    <FileVersion>2.0.4.0</FileVersion>
+    <Version>2.0.5</Version>
+    <FileVersion>2.0.5.0</FileVersion>
     <OutputType>Library</OutputType>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <!-- Default VEGAS Pro installation path; override via: dotnet build -p:VegasInstallDir="C:\Custom\Path" -->

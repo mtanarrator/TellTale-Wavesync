@@ -115,6 +115,67 @@ namespace VegasAudioSync.UI
             UpdateCommandState();
         }
 
+        private void BtnSplitByVideo_Click(object sender, RoutedEventArgs e)
+        {
+            SplitSelectedByLabel(ev => ev != null ? ev.VideoFormatLabel : null, "video format", "v");
+        }
+
+        private void BtnSplitByAudio_Click(object sender, RoutedEventArgs e)
+        {
+            SplitSelectedByLabel(ev => ev != null ? ev.AudioFormatLabel : null, "audio format", "a");
+        }
+
+        private void SplitSelectedByLabel(Func<DeviceEventRef, string> labelSelector, string kindDesc, string idSuffix)
+        {
+            List<DeviceGroupRow> selected = GetSelectedRowsInOrder();
+            if (selected.Count == 0) return;
+
+            foreach (DeviceGroupRow row in selected)
+            {
+                DeviceGroup source = row.Model;
+                if (source == null || source.Events == null || source.Events.Count < 2) continue;
+
+                var byLabel = new Dictionary<string, List<DeviceEventRef>>(StringComparer.OrdinalIgnoreCase);
+                var order = new List<string>();
+                foreach (DeviceEventRef ev in source.Events)
+                {
+                    string lbl = labelSelector(ev);
+                    if (string.IsNullOrWhiteSpace(lbl)) lbl = "Other";
+                    List<DeviceEventRef> list;
+                    if (!byLabel.TryGetValue(lbl, out list))
+                    {
+                        list = new List<DeviceEventRef>();
+                        byLabel[lbl] = list;
+                        order.Add(lbl);
+                    }
+                    list.Add(ev);
+                }
+
+                if (order.Count < 2) continue;
+
+                int insertAt = _rows.IndexOf(row);
+                if (insertAt < 0) continue;
+                _rows.RemoveAt(insertAt);
+
+                for (int i = 0; i < order.Count; i++)
+                {
+                    string lbl = order[i];
+                    DeviceGroup copy = CloneGroup(source);
+                    copy.Events = byLabel[lbl];
+                    copy.Name = string.IsNullOrWhiteSpace(source.Name) ? lbl : $"{source.Name} ({lbl})";
+                    copy.Evidence = $"split by {kindDesc}: {lbl}";
+                    if (!string.IsNullOrEmpty(source.Id))
+                        copy.Id = $"{source.Id}-{idSuffix}{i + 1}";
+
+                    _rows.Insert(insertAt + i, new DeviceGroupRow(copy, OnRowChanged));
+                }
+            }
+
+            LvGroups.SelectedItems.Clear();
+            UpdateSummary();
+            UpdateCommandState();
+        }
+
         private void BtnSplit_Click(object sender, RoutedEventArgs e)
         {
             List<DeviceGroupRow> selected = GetSelectedRowsInOrder();

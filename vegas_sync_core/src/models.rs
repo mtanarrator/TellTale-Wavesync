@@ -142,6 +142,12 @@ pub struct EventDescriptor {
     /// at the conversion sites.
     #[serde(default = "default_playback_rate")]
     pub playback_rate: f64,
+    /// Host-vs-FFmpeg decoder priming offset in seconds (`t_host - t_ffmpeg`).
+    /// Positive when the host (e.g. VEGAS Pro `so4compoundplug` on AAC MP4)
+    /// plays audio later than FFmpeg decodes it. Measured once per host version
+    /// by the auto-calibrator; 0.0 for uncompressed PCM/WAV or uncalibrated runs.
+    #[serde(default)]
+    pub decoder_offset_seconds: f64,
 }
 
 fn default_sync_role() -> String {
@@ -168,6 +174,7 @@ impl Default for EventDescriptor {
             file_created_time_seconds: None,
             sync_role: default_sync_role(),
             playback_rate: default_playback_rate(),
+            decoder_offset_seconds: 0.0,
         }
     }
 }

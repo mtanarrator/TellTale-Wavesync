@@ -472,6 +472,7 @@ mod tests {
             file_created_time_seconds: None,
             sync_role: "normal".to_string(),
             playback_rate: 1.0,
+            decoder_offset_seconds: 0.0,
         }
     }
 

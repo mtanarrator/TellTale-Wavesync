@@ -50,7 +50,8 @@ namespace VegasAudioSync.Services
             SyncTaskRequest request,
             string ffprobePath,
             Action<string> logCallback = null,
-            Func<bool> shouldCancel = null)
+            Func<bool> shouldCancel = null,
+            string vegasVersion = null)
         {
             if (request == null || request.Tracks == null) return;
 
@@ -103,6 +104,7 @@ namespace VegasAudioSync.Services
                 int timecodeFound = 0;
                 int filenameTimeFound = 0;
                 int creationFallbackFound = 0;
+                int calibratedEvents = 0;
                 foreach (TrackDescriptor track in request.Tracks)
                 {
                     if (track == null || track.Events == null) continue;
@@ -127,6 +129,15 @@ namespace VegasAudioSync.Services
                             ev.RecordedTimeSeconds = meta.CreationTimeSeconds;
                             creationFallbackFound++;
                         }
+                        if (!string.IsNullOrEmpty(vegasVersion) && !string.IsNullOrEmpty(meta.AudioCodec))
+                        {
+                            double decOffset = VegasCalibrationService.GetOffsetSeconds(vegasVersion, meta.VideoCodec, meta.AudioCodec);
+                            if (Math.Abs(decOffset) > 1e-6)
+                            {
+                                ev.DecoderOffsetSeconds = decOffset;
+                                calibratedEvents++;
+                            }
+                        }
                     }
                 }
 
@@ -135,6 +146,11 @@ namespace VegasAudioSync.Services
                     logCallback?.Invoke(
                         $"Probed {uniquePaths.Count} media file(s): {timecodeFound} timecode, " +
                         $"{filenameTimeFound} filename timestamp(s), {creationFallbackFound} container creation time(s).");
+                }
+                if (calibratedEvents > 0)
+                {
+                    logCallback?.Invoke(
+                        $"VEGAS decoder calibration active ({VegasCalibrationService.GetStatusSummary(vegasVersion)}): applied to {calibratedEvents} clip(s).");
                 }
             }
             finally

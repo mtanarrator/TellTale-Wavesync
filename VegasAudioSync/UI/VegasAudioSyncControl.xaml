@@ -301,6 +301,14 @@
                             </StackPanel>
                         </CheckBox>
 
+                        <CheckBox x:Name="ChkUseVegasNativeAudio" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
+                                  ToolTip="Hybrid mode: renders each clip's audio through VEGAS Pro to temporary WAVs for exact 0.0 ms alignment on projects up to 12 hours total audio, then deletes the temp files immediately. Longer projects automatically use FFmpeg streaming.">
+                            <StackPanel>
+                                <TextBlock Text="Sync Natively" FontSize="12" Foreground="#E7E9EF"/>
+                                <TextBlock Text="Uses VEGAS's own audio for exact sync (up to 12h); auto-switches to FFmpeg above 12h" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </CheckBox>
+
                         <!-- Quick Presets -->
                         <TextBlock Text="QUICK PRESETS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,12,0,6"/>
                         <UniformGrid Columns="2" Margin="0,0,0,4">

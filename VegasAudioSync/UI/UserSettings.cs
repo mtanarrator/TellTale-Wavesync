@@ -63,6 +63,18 @@ namespace VegasAudioSync.UI
         [DataMember(Name = "ffmpeg_path")]
         public string FfmpegPath { get; set; }
 
+        /// <summary>
+        /// Hybrid mode: renders each clip's audio natively through VEGAS Pro to a temp WAV
+        /// for projects up to 12 hours total audio, matching the exact audio VEGAS plays
+        /// own decoder. Longer projects automatically fall back to FFmpeg streaming.
+        /// </summary>
+        [DataMember(Name = "use_vegas_native_audio")]
+        public bool UseVegasNativeAudio { get; set; } = true;
+
+        /// <summary>When true, skips the pre-render disk-space warning dialog.</summary>
+        [DataMember(Name = "suppress_native_audio_warning")]
+        public bool SuppressNativeAudioWarning { get; set; }
+
         [OnDeserializing]
         private void ApplyDocumentedDefaults(StreamingContext context)
         {
@@ -73,6 +85,7 @@ namespace VegasAudioSync.UI
             IncludeVideo = true;
             PreventCrossfades = true;
             GlobalMatching = true;
+            UseVegasNativeAudio = true;
             TimeSource = "auto";
             ClipOrder = "auto";
         }

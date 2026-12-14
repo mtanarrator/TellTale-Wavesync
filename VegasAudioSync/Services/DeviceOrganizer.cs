@@ -33,6 +33,8 @@ namespace VegasAudioSync.Services
             public bool HasAudio;
             public string Make;
             public string Model;
+            public string VideoFormatLabel;
+            public string AudioFormatLabel;
         }
 
         private sealed class GroupCandidate
@@ -211,6 +213,12 @@ namespace VegasAudioSync.Services
                 if (probeAvailable)
                 {
                     probeCache.TryGetValue(normalizedPath, out probe);
+                }
+
+                if (probe != null)
+                {
+                    eventRef.VideoFormatLabel = probe.VideoFormatLabel;
+                    eventRef.AudioFormatLabel = probe.AudioFormatLabel;
                 }
 
                 string make = probe != null ? CleanValue(probe.Make) : null;
@@ -1010,7 +1018,7 @@ namespace VegasAudioSync.Services
             var startInfo = new ProcessStartInfo
             {
                 FileName = ffprobePath,
-                Arguments = "-v error -show_entries stream=codec_type -show_entries format_tags "
+                Arguments = "-v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,channels -show_entries format_tags "
                     + "-of default=noprint_wrappers=1 \""
                     + mediaPath.Replace("\"", "\\\"") + "\"",
                 UseShellExecute = false,
@@ -1081,6 +1089,13 @@ namespace VegasAudioSync.Services
             string appleMake = null;
             string appleModel = null;
 
+            string currentStreamType = null;
+            int videoWidth = 0;
+            int videoHeight = 0;
+            string videoFpsRaw = null;
+            string audioCodec = null;
+            int audioChannels = 0;
+
             string[] lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (string line in lines)
             {
@@ -1093,8 +1108,29 @@ namespace VegasAudioSync.Services
 
                 if (key == "codec_type")
                 {
-                    if (string.Equals(value, "video", StringComparison.OrdinalIgnoreCase)) info.HasVideo = true;
-                    else if (string.Equals(value, "audio", StringComparison.OrdinalIgnoreCase)) info.HasAudio = true;
+                    currentStreamType = value.ToLowerInvariant();
+                    if (currentStreamType == "video") info.HasVideo = true;
+                    else if (currentStreamType == "audio") info.HasAudio = true;
+                }
+                else if (key == "width" && currentStreamType == "video" && videoWidth == 0)
+                {
+                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out videoWidth);
+                }
+                else if (key == "height" && currentStreamType == "video" && videoHeight == 0)
+                {
+                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out videoHeight);
+                }
+                else if (key == "r_frame_rate" && currentStreamType == "video" && string.IsNullOrEmpty(videoFpsRaw))
+                {
+                    videoFpsRaw = value;
+                }
+                else if (key == "codec_name" && currentStreamType == "audio" && string.IsNullOrEmpty(audioCodec))
+                {
+                    audioCodec = value.ToLowerInvariant();
+                }
+                else if (key == "channels" && currentStreamType == "audio" && audioChannels == 0)
+                {
+                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out audioChannels);
                 }
                 else if (key == "tag:make")
                 {
@@ -1116,6 +1152,65 @@ namespace VegasAudioSync.Services
 
             info.Make = !string.IsNullOrEmpty(genericMake) ? genericMake : appleMake;
             info.Model = !string.IsNullOrEmpty(genericModel) ? genericModel : appleModel;
+            info.VideoFormatLabel = FormatVideoLabel(videoWidth, videoHeight, videoFpsRaw);
+            info.AudioFormatLabel = FormatAudioLabel(audioCodec, audioChannels);
+        }
+
+        private static string FormatVideoLabel(int width, int height, string fpsRaw)
+        {
+            if (width <= 0 && height <= 0 && string.IsNullOrEmpty(fpsRaw)) return null;
+
+            string res = null;
+            int maxDim = Math.Max(width, height);
+            if (maxDim >= 7600) res = "8K";
+            else if (maxDim >= 5700) res = "6K";
+            else if (maxDim >= 3800) res = "4K";
+            else if (maxDim >= 2500) res = "2.7K";
+            else if (maxDim >= 1900) res = "1080p";
+            else if (maxDim >= 1200) res = "720p";
+            else if (height > 0) res = height.ToString(CultureInfo.InvariantCulture) + "p";
+
+            string fps = null;
+            if (!string.IsNullOrEmpty(fpsRaw))
+            {
+                double rate = 0.0;
+                int slash = fpsRaw.IndexOf('/');
+                if (slash > 0)
+                {
+                    double num, den;
+                    if (double.TryParse(fpsRaw.Substring(0, slash), NumberStyles.Float, CultureInfo.InvariantCulture, out num)
+                        && double.TryParse(fpsRaw.Substring(slash + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out den)
+                        && den > 0.0)
+                    {
+                        rate = num / den;
+                    }
+                }
+                else
+                {
+                    double.TryParse(fpsRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out rate);
+                }
+
+                if (rate > 1.0 && rate < 1000.0)
+                {
+                    double rounded = Math.Round(rate, 2);
+                    if (Math.Abs(rounded - Math.Round(rounded)) < 0.05)
+                        fps = ((int)Math.Round(rounded)).ToString(CultureInfo.InvariantCulture) + "p";
+                    else
+                        fps = rounded.ToString("0.##", CultureInfo.InvariantCulture) + "p";
+                }
+            }
+
+            if (!string.IsNullOrEmpty(res) && !string.IsNullOrEmpty(fps)) return res + " " + fps;
+            return res ?? fps;
+        }
+
+        private static string FormatAudioLabel(string codec, int channels)
+        {
+            if (string.IsNullOrEmpty(codec) && channels <= 0) return null;
+            string c = string.IsNullOrEmpty(codec)
+                ? "Audio"
+                : (codec.StartsWith("pcm_", StringComparison.OrdinalIgnoreCase) ? "PCM" : codec.ToUpperInvariant());
+            return channels > 0 ? $"{c} {channels}ch" : c;
         }
 
         // =====================================================================

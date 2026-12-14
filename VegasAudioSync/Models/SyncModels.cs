@@ -115,6 +115,13 @@ namespace VegasAudioSync.Models
         [DataMember(Name = "playback_rate")]
         public double PlaybackRate { get; set; } = 1.0;
 
+        /// <summary>
+        /// Host-vs-FFmpeg decoder priming offset in seconds (t_host - t_ffmpeg),
+        /// populated from per-VEGAS-version calibration for compressed codecs (e.g. AAC, MP3).
+        /// </summary>
+        [DataMember(Name = "decoder_offset_seconds", EmitDefaultValue = false)]
+        public double DecoderOffsetSeconds { get; set; }
+
         [DataMember(Name = "is_muted")]
         public bool IsMuted { get; set; }
 
@@ -316,6 +323,13 @@ namespace VegasAudioSync.Models
 
         [DataMember(Name = "playback_rate")]
         public double PlaybackRate { get; set; } = 1.0;
+
+        /// <summary>
+        /// Host-vs-FFmpeg decoder priming offset in seconds (t_host - t_ffmpeg),
+        /// populated from per-VEGAS-version calibration for compressed codecs (e.g. AAC, MP3).
+        /// </summary>
+        [DataMember(Name = "decoder_offset_seconds", EmitDefaultValue = false)]
+        public double DecoderOffsetSeconds { get; set; }
 
         [DataMember(Name = "drift_ppm")]
         public double DriftPpm { get; set; }

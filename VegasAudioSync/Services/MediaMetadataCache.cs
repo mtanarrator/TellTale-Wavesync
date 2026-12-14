@@ -21,6 +21,12 @@ namespace VegasAudioSync.Services
 
         /// <summary>Epoch seconds parsed from a timestamp in the filename (local time).</summary>
         public double? FilenameTimeSeconds { get; set; }
+
+        /// <summary>Primary audio stream codec name from ffprobe (e.g. "aac", "mp3", "pcm_s16le").</summary>
+        public string AudioCodec { get; set; }
+
+        /// <summary>Primary video stream codec name from ffprobe (e.g. "h264", "av1", "hevc"), or null for audio-only.</summary>
+        public string VideoCodec { get; set; }
     }
 
     /// <summary>
@@ -112,7 +118,9 @@ namespace VegasAudioSync.Services
                     bool valid = _cache.TryGetValue(cacheKey, out entry)
                         && entry != null
                         && entry.Size == size
-                        && entry.Mtime == mtime;
+                        && entry.Mtime == mtime
+                        && entry.AudioCodec != null
+                        && entry.VideoCodec != null;
 
                     if (!valid)
                     {
@@ -149,6 +157,8 @@ namespace VegasAudioSync.Services
                 {
                     metadata.TimecodeSeconds = Sanitize(entry.TimecodeSeconds);
                     metadata.CreationTimeSeconds = Sanitize(entry.CreationTimeSeconds);
+                    metadata.AudioCodec = string.IsNullOrEmpty(entry.AudioCodec) ? null : entry.AudioCodec;
+                    metadata.VideoCodec = string.IsNullOrEmpty(entry.VideoCodec) ? null : entry.VideoCodec;
                 }
             }
             catch
@@ -411,11 +421,32 @@ namespace VegasAudioSync.Services
                 }
 
                 string creationTime = GetTag(response.Format != null ? response.Format.Tags : null, "creation_time");
+                string audioCodec = string.Empty;
+                string videoCodec = string.Empty;
+                if (response.Streams != null)
+                {
+                    foreach (ProbeStream stream in response.Streams)
+                    {
+                        if (stream == null || string.IsNullOrWhiteSpace(stream.CodecName)) continue;
+                        if (string.IsNullOrEmpty(audioCodec)
+                            && string.Equals(stream.CodecType, "audio", StringComparison.OrdinalIgnoreCase))
+                        {
+                            audioCodec = stream.CodecName.Trim().ToLowerInvariant();
+                        }
+                        else if (string.IsNullOrEmpty(videoCodec)
+                            && string.Equals(stream.CodecType, "video", StringComparison.OrdinalIgnoreCase))
+                        {
+                            videoCodec = stream.CodecName.Trim().ToLowerInvariant();
+                        }
+                    }
+                }
 
                 return new CacheEntry
                 {
                     TimecodeSeconds = ParseTimecodeSeconds(timecode),
-                    CreationTimeSeconds = ParseCreationTime(creationTime)
+                    CreationTimeSeconds = ParseCreationTime(creationTime),
+                    AudioCodec = audioCodec,
+                    VideoCodec = videoCodec
                 };
             }
             catch
@@ -433,7 +464,7 @@ namespace VegasAudioSync.Services
             {
                 FileName = ffprobe,
                 Arguments = "-v error -show_entries format_tags=creation_time,timecode "
-                    + "-show_entries stream_tags=timecode -of json -- \""
+                    + "-show_entries stream=codec_type,codec_name:stream_tags=timecode -of json -- \""
                     + path.Replace("\"", "\\\"") + "\"",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -583,6 +614,12 @@ namespace VegasAudioSync.Services
 
             [DataMember(Name = "creation_time_seconds")]
             public double? CreationTimeSeconds { get; set; }
+
+            [DataMember(Name = "audio_codec")]
+            public string AudioCodec { get; set; }
+
+            [DataMember(Name = "video_codec")]
+            public string VideoCodec { get; set; }
         }
 
         [DataContract]
@@ -605,6 +642,12 @@ namespace VegasAudioSync.Services
         [DataContract]
         private sealed class ProbeStream
         {
+            [DataMember(Name = "codec_type")]
+            public string CodecType { get; set; }
+
+            [DataMember(Name = "codec_name")]
+            public string CodecName { get; set; }
+
             [DataMember(Name = "tags")]
             public Dictionary<string, string> Tags { get; set; }
         }

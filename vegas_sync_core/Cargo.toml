@@ -1,6 +1,6 @@
 [package]
 name = "vegas_sync_core"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 authors = ["Mohamed Anis (TellTale FX)"]
 description = "WaveSync native audio synchronization engine for VEGAS Pro"

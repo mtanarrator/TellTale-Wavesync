@@ -11,13 +11,13 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 
 | | |
 | :--- | :--- |
-| **Latest release** | [v2.0.4](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
-| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.4.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.4/TellTale_WaveSync_Setup_v2.0.4.exe) |
-| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.4.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.4/TellTale_WaveSync_Setup_v2.0.4.msi) |
+| **Latest release** | [v2.0.5](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
+| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.5.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.5/TellTale_WaveSync_Setup_v2.0.5.exe) |
+| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.5.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.5/TellTale_WaveSync_Setup_v2.0.5.msi) |
 | **Checksums** | [SHA256SUMS.txt](SHA256SUMS.txt) |
-| **Release notes** | [RELEASE_NOTES_v2.0.4.md](RELEASE_NOTES_v2.0.4.md) |
+| **Release notes** | [RELEASE_NOTES_v2.0.5.md](RELEASE_NOTES_v2.0.5.md) |
 
-> The v2.0.4 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+> The v2.0.5 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
 
 ---
 
@@ -44,7 +44,8 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 - **Timeline Clock Inspector (v2.0.3):** Click **Inspect Clocks…** for a read-only popup showing each device's clip count, clock source (`Recorded date`, `Timecode`, `File modified`, or `None`), earliest/latest timestamps, span, and which device appears to have recorded first.
 - **Persistent Session Logs (v2.0.3):** Every sync run is automatically saved to a daily rolling log under `%LOCALAPPDATA%\TellTale\WaveSync\wavesync-YYYYMMDD.log` (~2 MB rotation cap, 7-day retention). Click **Open Logs** in the Activity Log header to open the folder directly.
 - **Crossfade Protection:** If aligned events would overlap on a track (which makes VEGAS insert crossfades), enable **Keep overlapping clips on separate tracks** to automatically add extra Sync Lanes of the matching type — video/audio lanes for grouped A/V clips (moved atomically), audio lanes for audio-only events — so nothing intersects.
-- **Organize Tracks by Device:** Scan timeline media, group clips by recording device or media folder, preview the grouping (with clip counts and total runtime per device), then build paired **Video + Audio tracks per camera** (`CAM n - Name (V)/(A)`) and **one audio track per recorder** (`REC n - Name`). Optional checkboxes let you **Remove empty original tracks** (off by default) and **Start each device at 0:00**. The preview also lets you rename, include/exclude, merge, or split by folder; the whole pass is one Undo step. Recommended order: **Organize first, then Sync**.
+- **Sync Natively (v2.0.5):** Renders each clip's audio through VEGAS Pro into temporary WAVs and slices them per clip, so matching works from the exact audio VEGAS plays and gives more reliable results. It also avoids small offsets on files with unusual encoder delay (some OBS, AV1 and AAC recordings). Shows the estimated temporary disk space first (with *Don't show this again*) and deletes the temporary WAVs as soon as syncing finishes. Projects over 12 hours of total audio switch to FFmpeg automatically. FFmpeg remains available as an option at any time: turn **Sync Natively** off if you prefer speed.
+- **Organize Tracks by Device:** Scan timeline media, group clips by recording device or media folder, preview the grouping (with clip counts and total runtime per device), then build paired **Video + Audio tracks per camera** (`CAM n - Name (V)/(A)`) and **one audio track per recorder** (`REC n - Name`). Optional checkboxes let you **Remove empty original tracks** (off by default) and **Start each device at 0:00**. The preview also lets you rename, include/exclude, merge, or split by **folder**, **FPS / Res** (e.g. `4K 25p` vs `1080p 60p`), or **audio format** (e.g. `PCM 2ch` vs `AAC 2ch`); the whole pass is one Undo step. Recommended order: **Organize first, then Sync**.
 - **Cancellable & Memory-Bounded:** The **Stop** button aborts a running analysis, and memory use stays flat even with hundreds of long clips. Video clip audio and crossfade prevention start **ON**; the remaining optional processing toggles start **OFF** so you can enable only what your project needs.
 
 ---
@@ -52,10 +53,10 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 ## Installation
 
 ### Option 1: Windows Installer (Recommended)
-Download and run **`TellTale_WaveSync_Setup_v2.0.4.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
+Download and run **`TellTale_WaveSync_Setup_v2.0.5.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
 
 ### Option 2: Windows MSI
-Download and run **`TellTale_WaveSync_Setup_v2.0.4.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
+Download and run **`TellTale_WaveSync_Setup_v2.0.5.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
 
 > **Note:** the MSI currently targets **VEGAS Pro 2027** only. Use the EXE installer if you need VEGAS 19–22 as well.
 
@@ -153,9 +154,9 @@ Run **Organize Tracks by Device/Folder** first, then **Sync**. Keep Global match
 | `Installer/` | Inno Setup (`TellTaleWaveSync_Installer.iss`) and WiX v4 MSI (`TellTaleWaveSync.wxs`) sources |
 | `TestHarness/` | Standalone verifier — `--longtest`, `--ordertest`, `--grouptest`, `--lanetest`, `--canceltest` |
 | `LICENSE` / `NOTICE` | Apache License 2.0 and attribution |
-| `CHANGELOG.md` | Full release history (v1.0 - v2.0.4) |
-| `RELEASE_NOTES_v2.0.4.md` | GitHub release body for publisher metadata and the security policy |
-| `SHA256SUMS.txt` | Checksums for the v2.0.4 installers |
+| `CHANGELOG.md` | Full release history (v1.0 - v2.0.5) |
+| `RELEASE_NOTES_v2.0.5.md` | GitHub release body for Sync Natively, format splitting and safety guards |
+| `SHA256SUMS.txt` | Checksums for the v2.0.5 installers |
 | `TellTale_WaveSync_Presentation.html` | Offline fullscreen presentation deck |
 | `telltale_wavesync_screenshot.png` | Offscreen-rendered UI screenshot |
 | `TellTale_WaveSync_YouTube_Thumbnail.png` | 1280×720 showcase thumbnail |
@@ -185,7 +186,7 @@ ISCC.exe Installer\TellTaleWaveSync_Installer.iss
 
 # WiX v4 (run from the Installer folder: the .wxs paths are relative to it)
 cd Installer
-wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.4.msi
+wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.5.msi
 cd ..
 ```
 

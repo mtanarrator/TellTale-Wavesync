@@ -1418,9 +1418,21 @@ fn analyze_event(
             // Buffer-space lag -> media-space T0 offset. Convert each side's media
             // position with its own playback rate so a retimed master or slave does
             // not distort the timeline delta.
-            let bias = master.span_start_media / playback_rate_or_one(&master.event)
-                - slave.span_start_media / playback_rate_or_one(ev);
-            let offset_seconds = pair.lag_seconds / playback_rate_or_one(ev) + bias;
+            let rate_master = playback_rate_or_one(&master.event);
+            let rate_slave = playback_rate_or_one(ev);
+            let bias = master.span_start_media / rate_master
+                - slave.span_start_media / rate_slave;
+            let dec_master = if master.event.decoder_offset_seconds.is_finite() {
+                master.event.decoder_offset_seconds / rate_master
+            } else {
+                0.0
+            };
+            let dec_slave = if ev.decoder_offset_seconds.is_finite() {
+                ev.decoder_offset_seconds / rate_slave
+            } else {
+                0.0
+            };
+            let offset_seconds = pair.lag_seconds / rate_slave + bias + (dec_master - dec_slave);
             let split_points_seconds = pair
                 .split_points
                 .iter()

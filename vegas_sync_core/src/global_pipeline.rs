@@ -577,6 +577,14 @@ pub(crate) fn build_plan(
             edge.split_points.clear();
         }
         if is_broll(&events[edge.to]) {
+            // Short B-roll clips with valid camera timecode can easily false-match
+            // repetitive music hours away; require a very strong acoustic match
+            // before overriding their camera's timecode chain.
+            if valid_timecode(events[edge.to].timecode_seconds).is_some()
+                && (edge.ncc < 0.85 || edge.confidence < 0.90)
+            {
+                continue;
+            }
             // B-roll may receive exactly one edge.
             if broll_incoming[edge.to] >= 1 {
                 continue;
@@ -1013,6 +1021,7 @@ fn sequence_links(
 
                 let mut offset = timeline_offset;
                 let mut weight = SEQUENCE_UNTRUSTED_WEIGHT;
+                let mut emit_link = mode == SequenceMode::Preserve;
 
                 if compressed.is_none() {
                     let same_basis = from_basis == to_basis && from_basis != "timeline";
@@ -1030,14 +1039,16 @@ fn sequence_links(
                             events[to].media_start_seconds / playback_rate_or_one(&events[to]);
                         offset = (to_value - from_value) + to_lead - from_lead;
                         weight = SEQUENCE_TRUSTED_WEIGHT;
+                        emit_link = true;
                     }
 
                     if offset.abs() > MAX_ABS_SEQUENCE_OFFSET {
                         offset = timeline_offset;
                         weight = SEQUENCE_UNTRUSTED_WEIGHT;
+                        emit_link = mode == SequenceMode::Preserve;
                         if absurd_warnings < 3 {
                             warnings.push(format!(
-                                "Global matching: implausible {} gap ({:.0}s) between '{}' and '{}'; using the current timeline gap.",
+                                "Global matching: implausible {} gap ({:.0}s) between '{}' and '{}'; skipping clock sequence link.",
                                 from_basis, to_value - from_value, events[from].event_id, events[to].event_id
                             ));
                             absurd_warnings += 1;
@@ -1045,12 +1056,14 @@ fn sequence_links(
                     }
                 }
 
-                links.push(SequenceLink {
-                    from,
-                    to,
-                    offset_seconds: offset,
-                    weight,
-                });
+                if emit_link {
+                    links.push(SequenceLink {
+                        from,
+                        to,
+                        offset_seconds: offset,
+                        weight,
+                    });
+                }
             }
             if !is_broll(&events[to]) {
                 last_anchor = Some(entry);
@@ -1708,7 +1721,17 @@ pub(crate) fn run_global(
                 let rate_to = playback_rate_or_one(&b.event);
                 let lead_from = (a.span_start_media - a.event.media_start_seconds) / rate_from;
                 let lead_to = (b.span_start_media - b.event.media_start_seconds) / rate_to;
-                let offset = lead_from - lead_to + pair.lag_seconds / rate_to;
+                let dec_from = if a.event.decoder_offset_seconds.is_finite() {
+                    a.event.decoder_offset_seconds / rate_from
+                } else {
+                    0.0
+                };
+                let dec_to = if b.event.decoder_offset_seconds.is_finite() {
+                    b.event.decoder_offset_seconds / rate_to
+                } else {
+                    0.0
+                };
+                let offset = lead_from - lead_to + pair.lag_seconds / rate_to + (dec_from - dec_to);
                 if !offset.is_finite() {
                     return PairOutcome::Skipped { from, to };
                 }
@@ -2462,11 +2485,16 @@ mod tests {
             time_info(Some(1_800_000_000.0), None, false),
             time_info(Some(1_800_000_012.0), None, false),
         ];
+        // In auto mode, untrusted clocks emit no fake timeline-gap sequence edges
+        // so unmatched clips are left untouched instead of compressed into synced clips.
         let (plan, _) = plan_with(&events, &untrusted, &[], None, "auto");
-        assert_eq!(plan.sequence_edges, 1);
-        // Untrusted clocks use the current timeline gap (100 s), not the clock.
-        approx(plan.constraints[0].offset_seconds, 100.0, 1e-9);
-        approx(plan.constraints[0].weight, SEQUENCE_UNTRUSTED_WEIGHT, 1e-9);
+        assert_eq!(plan.sequence_edges, 0);
+
+        // Preserve mode still emits timeline-gap sequence edges when explicitly requested.
+        let (plan_preserve, _) = plan_with(&events, &untrusted, &[], None, "preserve");
+        assert_eq!(plan_preserve.sequence_edges, 1);
+        approx(plan_preserve.constraints[0].offset_seconds, 100.0, 1e-9);
+        approx(plan_preserve.constraints[0].weight, SEQUENCE_UNTRUSTED_WEIGHT, 1e-9);
     }
 
     #[test]
@@ -2542,9 +2570,7 @@ mod tests {
             },
         ];
         let (plan, _) = plan_with(&events, &infos, &[], None, "auto");
-        assert_eq!(plan.sequence_edges, 1);
-        approx(plan.constraints[0].offset_seconds, 100.0, 1e-9);
-        approx(plan.constraints[0].weight, SEQUENCE_UNTRUSTED_WEIGHT, 1e-9);
+        assert_eq!(plan.sequence_edges, 0);
     }
 
     #[test]
@@ -2596,9 +2622,7 @@ mod tests {
             ),
         ];
         let (plan, warnings) = plan_with(&events, &infos, &[], None, "auto");
-        assert_eq!(plan.sequence_edges, 1);
-        approx(plan.constraints[0].offset_seconds, 100.0, 1e-9);
-        approx(plan.constraints[0].weight, SEQUENCE_UNTRUSTED_WEIGHT, 1e-9);
+        assert_eq!(plan.sequence_edges, 0);
         assert!(warnings
             .iter()
             .any(|warning| warning.contains("implausible")));
@@ -2724,15 +2748,7 @@ mod tests {
             .collect();
         let mut warnings = Vec::new();
         let links = sequence_links(&events, &infos, "auto", &paths, &mut warnings);
-        assert_eq!(links.len(), 2);
-        for link in &links {
-            assert!(
-                (link.offset_seconds - 700.0).abs() < 1e-6,
-                "expected the timeline gap, got {}",
-                link.offset_seconds
-            );
-            assert!((link.weight - SEQUENCE_UNTRUSTED_WEIGHT).abs() < 1e-9);
-        }
+        assert_eq!(links.len(), 0);
         assert!(
             warnings
                 .iter()
@@ -3045,5 +3061,37 @@ mod tests {
             links.iter().any(|l| l.from == 0 && l.to == 2 && (l.offset_seconds - 108.0).abs() < 1e-6),
             "normal clip after broll should link from preceding normal clip"
         );
+    }
+
+    #[test]
+    fn unmatched_clips_on_untrusted_clock_are_left_untouched() {
+        // A camera with an untrusted clock has two
+        // audio-matched clips (cam_a, cam_c) with an unmatched clip (cam_unmatched)
+        // sitting between them on the timeline. Without trusted clocks, cam_unmatched
+        // must be left untouched instead of interpolated inside the synced clips.
+        let events = vec![
+            event("cam_a", 100.0, 200.0, Some("panasonic"), "normal"),
+            event("cam_unmatched", 350.0, 30.0, Some("panasonic"), "normal"),
+            event("cam_c", 500.0, 200.0, Some("panasonic"), "normal"),
+            event("rec_1", 1000.0, 200.0, Some("recorder"), "normal"),
+            event("rec_2", 1400.0, 200.0, Some("recorder"), "normal"),
+        ];
+        let infos = vec![TimeInfo::NONE; 5];
+        let evidence = vec![
+            audio(0, 3, 0.0, 1.0, 0.90),
+            audio(2, 4, 0.0, 1.0, 0.80),
+        ];
+        let mut plan = build_plan(&events, &infos, &evidence, None, "auto", &mut Vec::new());
+        assert_eq!(plan.sequence_edges, 0);
+        let solved = solve_positions(&events, &mut plan);
+        let (results, _) = build_results(&events, &infos, &solved, &plan, false);
+
+        assert!(results[0].is_aligned, "matched cam_a must align");
+        assert!(results[2].is_aligned, "matched cam_c must align");
+        assert!(
+            !results[1].is_aligned,
+            "unmatched clip on untrusted clock must not be marked aligned"
+        );
+        approx(results[1].resolved_start_seconds, 350.0, 1e-6);
     }
 }

@@ -29,6 +29,10 @@ namespace VegasAudioSync.Models
         public double LengthSeconds;
         public double MediaOffsetSeconds;
         public double PlaybackRate = 1.0;
+        /// <summary>Probed video resolution + frame rate label (e.g. "4K 25p", "1080p 60p").</summary>
+        public string VideoFormatLabel;
+        /// <summary>Probed audio codec + channel label (e.g. "PCM 2ch", "AAC 2ch").</summary>
+        public string AudioFormatLabel;
     }
 
     /// <summary>A detected camera or recorder, with the events it owns.</summary>

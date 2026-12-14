@@ -1,5 +1,13 @@
 # TellTale WaveSync - Change Summary
 
+## v2.0.5 - Sync Natively, format splitting, safer clocks
+
+- **Sync Natively:** on by default, renders each clip's audio through VEGAS Pro before matching, so sync works from the exact audio VEGAS plays and gives more reliable results. Shows temporary disk space first and deletes temp files right after sync. Projects over 12 hours switch to FFmpeg on their own, and FFmpeg remains available as an option at any time by turning Sync Natively off.
+- **Organize Tracks by Device:** split rows by folder, frame rate and resolution, or audio format. Footer layout fixed.
+- **Safer clocks and B-roll:** devices with missing or unreliable clocks no longer pull unmatched clips into place through fallback gaps; short B-roll needs a strong audio match before overriding camera timecode.
+- **Per-project reset:** a new project starts with Ignore camera clocks and Selected clips only turned off.
+- **Also included:** the 2.0.4 publisher metadata on both DLLs and `SECURITY.md`. 125 Rust tests pass.
+
 ## v2.0.4 - Publisher metadata
 
 - **Both DLLs now identify their publisher:** company `TellTale FX`, product `TellTale WaveSync`, description, version and copyright. The C# DLL previously reported its own filename; the native engine had no version resource at all.

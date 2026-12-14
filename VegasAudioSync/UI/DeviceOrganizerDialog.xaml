@@ -328,7 +328,7 @@
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
 
-                        <GridViewColumn Width="170">
+                        <GridViewColumn Width="260">
                             <GridViewColumn.Header>
                                 <TextBlock Text="Detected from"
                                            ToolTip="The evidence used to group these clips: camera metadata, filename prefix, folder, or a manual merge/split."/>
@@ -346,38 +346,38 @@
             </ListView>
         </Border>
 
-        <!-- Row actions -->
-        <Grid Grid.Row="2" Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <!-- Row actions + options (two clean rows so nothing clips at any DPI/width) -->
+        <StackPanel Grid.Row="2" Margin="0,10,0,0">
+            <WrapPanel Orientation="Horizontal">
+                <Button x:Name="BtnMerge" Content="Merge selected" Height="30" Margin="0,0,6,6"
+                        Style="{StaticResource ModernSecondaryButton}" Click="BtnMerge_Click" TabIndex="2"
+                        ToolTip="Combine the selected rows into the first selected row. Camera wins, events are unioned, evidence becomes 'merged'."/>
+                <Button x:Name="BtnSplit" Content="Split by folder" Height="30" Margin="0,0,6,6"
+                        Style="{StaticResource ModernSecondaryButton}" Click="BtnSplit_Click" TabIndex="3"
+                        ToolTip="Replace each selected row with one row per source folder."/>
+                <Button x:Name="BtnSplitByVideo" Content="Split by FPS / Res" Height="30" Margin="0,0,6,6"
+                        Style="{StaticResource ModernSecondaryButton}" Click="BtnSplitByVideo_Click"
+                        ToolTip="Split selected row(s) by video resolution and frame rate (e.g. 4K 25p vs 1080p 60p slow-mo B-roll)."/>
+                <Button x:Name="BtnSplitByAudio" Content="Split by audio format" Height="30" Margin="0,0,6,6"
+                        Style="{StaticResource ModernSecondaryButton}" Click="BtnSplitByAudio_Click"
+                        ToolTip="Split selected row(s) by audio codec and channel count (e.g. PCM 2ch vs AAC 2ch or 4ch)."/>
+                <Button x:Name="BtnSelectAll" Content="Select all" Height="30" Margin="0,0,6,6"
+                        Style="{StaticResource ModernSecondaryButton}" Click="BtnSelectAll_Click" TabIndex="4"
+                        ToolTip="Include every device in the list."/>
+                <Button x:Name="BtnSelectNone" Content="Select none" Height="30" Margin="0,0,0,6"
+                        Style="{StaticResource ModernSecondaryButton}" Click="BtnSelectNone_Click" TabIndex="5"
+                        ToolTip="Exclude every device. Apply stays disabled until at least one is included."/>
+            </WrapPanel>
 
-            <Button x:Name="BtnMerge" Grid.Column="0" Content="Merge selected" Height="30" Margin="0,0,6,0"
-                    Style="{StaticResource ModernSecondaryButton}" Click="BtnMerge_Click" TabIndex="2"
-                    ToolTip="Combine the selected rows into the first selected row. Camera wins, events are unioned, evidence becomes 'merged'."/>
-            <Button x:Name="BtnSplit" Grid.Column="1" Content="Split by folder" Height="30" Margin="0,0,6,0"
-                    Style="{StaticResource ModernSecondaryButton}" Click="BtnSplit_Click" TabIndex="3"
-                    ToolTip="Replace each selected row with one row per source folder."/>
-            <Button x:Name="BtnSelectAll" Grid.Column="2" Content="Select all" Height="30" Margin="0,0,6,0"
-                    Style="{StaticResource ModernSecondaryButton}" Click="BtnSelectAll_Click" TabIndex="4"
-                    ToolTip="Include every device in the list."/>
-            <Button x:Name="BtnSelectNone" Grid.Column="3" Content="Select none" Height="30"
-                    Style="{StaticResource ModernSecondaryButton}" Click="BtnSelectNone_Click" TabIndex="5"
-                    ToolTip="Exclude every device. Apply stays disabled until at least one is included."/>
-
-            <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <CheckBox x:Name="ChkRemoveEmptyTracks" IsChecked="False" Margin="8,0,12,0" Foreground="#D8DCE8" FontSize="11"
+            <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <CheckBox x:Name="ChkRemoveEmptyTracks" IsChecked="False" Margin="0,0,16,0" Foreground="#D8DCE8" FontSize="11.5"
                           Content="Remove empty original tracks" VerticalAlignment="Center"
                           ToolTip="Delete original tracks that become empty after moving clips to their new device tracks. Off by default; turn it on to tidy up, or keep it off to preserve template tracks with Track FX."/>
-                <CheckBox x:Name="ChkStartAtZero" IsChecked="False" Foreground="#D8DCE8" FontSize="11"
+                <CheckBox x:Name="ChkStartAtZero" IsChecked="False" Foreground="#D8DCE8" FontSize="11.5"
                           Content="Start each device at 0:00" VerticalAlignment="Center"
                           ToolTip="Shift each organized device track so its first clip starts at 0:00 while preserving internal spacing."/>
-            </StackPanel>
-        </Grid>
+            </WrapPanel>
+        </StackPanel>
 
         <!-- Explanation + commit actions -->
         <Grid Grid.Row="3" Margin="0,10,0,0">
