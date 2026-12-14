@@ -1,12 +1,12 @@
 # TellTale WaveSync - Change Summary
 
-## v2.0.5 - Sync Natively, format splitting, safer clocks
+## v2.0.5 - Sync Natively, improved track splitting, safer clocks
 
-- **Sync Natively:** on by default, renders each clip's audio through VEGAS Pro before matching, so sync works from the exact audio VEGAS plays and gives more reliable results. Shows temporary disk space first and deletes temp files right after sync. Projects over 12 hours switch to FFmpeg on their own, and FFmpeg remains available as an option at any time by turning Sync Natively off.
-- **Organize Tracks by Device:** split rows by folder, frame rate and resolution, or audio format. Footer layout fixed.
+- **Sync Natively:** on by default. VEGAS renders each clip's audio to a temporary WAV and WaveSync matches from those files, for more reliable results. Temp files are removed after sync. Projects over 12 hours use FFmpeg automatically, and you can turn Sync Natively off at any time.
+- **Improved track splitting:** Organize Tracks by Device can split rows by folder, frame rate and resolution, or audio format.
 - **Safer clocks and B-roll:** devices with missing or unreliable clocks no longer pull unmatched clips into place through fallback gaps; short B-roll needs a strong audio match before overriding camera timecode.
 - **Per-project reset:** a new project starts with Ignore camera clocks and Selected clips only turned off.
-- **Also included:** the 2.0.4 publisher metadata on both DLLs and `SECURITY.md`. 125 Rust tests pass.
+- 125 Rust tests pass.
 
 ## v2.0.4 - Publisher metadata
 
