@@ -75,6 +75,10 @@ namespace VegasAudioSync.UI
         [DataMember(Name = "suppress_native_audio_warning")]
         public bool SuppressNativeAudioWarning { get; set; }
 
+        /// <summary>Optional custom directory for temporary Sync Natively WAV files (null/empty = Windows %TEMP%).</summary>
+        [DataMember(Name = "temp_folder_path")]
+        public string TempFolderPath { get; set; }
+
         [OnDeserializing]
         private void ApplyDocumentedDefaults(StreamingContext context)
         {

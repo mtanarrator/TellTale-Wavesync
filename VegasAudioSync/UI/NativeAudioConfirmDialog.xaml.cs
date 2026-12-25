@@ -9,11 +9,15 @@ namespace VegasAudioSync.UI
         public bool UseNativeAudio { get; private set; }
         public bool DontShowAgain => ChkDontShowAgain.IsChecked == true;
 
-        public NativeAudioConfirmDialog(string estimatedSpace, string durationText, int clipCount)
+        public NativeAudioConfirmDialog(string estimatedSpace, string durationText, int clipCount, string tempFolderDisplay = null)
         {
             InitializeComponent();
 
             TxtEstimate.Text = $"Estimated temporary space: {estimatedSpace} ({clipCount} clip(s), {durationText} of audio)";
+            if (!string.IsNullOrWhiteSpace(tempFolderDisplay))
+            {
+                TxtDetails.Text = $"Temp files are saved in {tempFolderDisplay} and deleted immediately after sync.";
+            }
 
             try
             {

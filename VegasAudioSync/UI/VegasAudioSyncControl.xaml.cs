@@ -99,6 +99,41 @@ namespace VegasAudioSync.UI
             }
         }
 
+        private void BtnHelpGuide_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dlg = new HelpGuideDialog();
+                dlg.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Could not open Feature Guide: {ex.Message}");
+            }
+        }
+
+        private void BtnSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dlg = new SettingsDialog(_settings);
+                if (dlg.ShowDialog() == true && _settings != null)
+                {
+                    _settings.TempFolderPath = dlg.TempFolderPath;
+                    _settings.SuppressNativeAudioWarning = dlg.SuppressNativeAudioWarning;
+                    UserSettingsStore.Save(_settings);
+                    string loc = string.IsNullOrWhiteSpace(_settings.TempFolderPath)
+                        ? "Windows %TEMP%"
+                        : _settings.TempFolderPath;
+                    AppendLog($"Settings saved (Temp folder: {loc}).");
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Could not open Settings: {ex.Message}");
+            }
+        }
+
         private void GlobalMatching_Toggled(object sender, RoutedEventArgs e)
         {
             if (_suppressInterlock) return;
@@ -143,7 +178,7 @@ namespace VegasAudioSync.UI
 
         private CheckBox[] PreserveConflicts()
         {
-            return new CheckBox[] { ChkDetectDrift, ChkDiscontinuity, ChkPreventCrossfades };
+            return new CheckBox[] { ChkDetectDrift, ChkDiscontinuity };
         }
 
         private static string ToggleTitle(CheckBox toggle)
@@ -315,7 +350,7 @@ namespace VegasAudioSync.UI
                 ChkVoiceActivity.IsChecked = _settings.VoiceActivityFilter;
                 ChkSelectedOnly.IsChecked = _settings.SelectedOnly;
                 ChkIncludeVideo.IsChecked = _settings.IncludeVideo;
-                ChkPreventCrossfades.IsChecked = _settings.PreventCrossfades;
+                ChkUseVegasNativeAudio.IsChecked = _settings.UseVegasNativeAudio;
                 ChkGlobalMatching.IsChecked = _settings.GlobalMatching;
                 ChkPreserveOrder.IsChecked = _settings.PreserveTimelineOrder;
                 SelectComboByTag(CmbTimeSource, _settings.TimeSource);
@@ -346,7 +381,7 @@ namespace VegasAudioSync.UI
                 ChkVoiceActivity,
                 ChkSelectedOnly,
                 ChkIncludeVideo,
-                ChkPreventCrossfades,
+                ChkUseVegasNativeAudio,
                 ChkGlobalMatching,
                 ChkPreserveOrder
             };
@@ -433,7 +468,8 @@ namespace VegasAudioSync.UI
             _settings.VoiceActivityFilter = ChkVoiceActivity.IsChecked == true;
             _settings.SelectedOnly = ChkSelectedOnly.IsChecked == true;
             _settings.IncludeVideo = ChkIncludeVideo.IsChecked == true;
-            _settings.PreventCrossfades = ChkPreventCrossfades.IsChecked == true;
+            _settings.PreventCrossfades = true;
+            _settings.UseVegasNativeAudio = ChkUseVegasNativeAudio.IsChecked != false;
             _settings.GlobalMatching = ChkGlobalMatching.IsChecked == true;
 
             var choice = (CmbMasterTrack.SelectedItem as ComboBoxItem)?.Tag as MasterChoice;
@@ -856,7 +892,7 @@ namespace VegasAudioSync.UI
                 // PreserveOrder_Unchecked also unlocks the dependent toggles.
                 ChkPreserveOrder.IsChecked = false;
                 ChkIncludeVideo.IsChecked = includeVideo;
-                ChkPreventCrossfades.IsChecked = preventCrossfades;
+                // Overlap/crossfade protection is always on by default.
                 ChkDetectDrift.IsChecked = drift;
                 ChkDiscontinuity.IsChecked = discontinuity;
                 ChkSubSample.IsChecked = subSample;
@@ -1495,6 +1531,8 @@ namespace VegasAudioSync.UI
                     }
                     else if (totalDur > 0.0)
                     {
+                        string customTemp = _settings != null ? _settings.TempFolderPath : null;
+                        string resolvedTemp = VegasNativeAudioService.ResolveTempBaseDirectory(customTemp);
                         bool proceedNative = true;
                         if (_settings == null || !_settings.SuppressNativeAudioWarning)
                         {
@@ -1502,7 +1540,8 @@ namespace VegasAudioSync.UI
                             var dlg = new NativeAudioConfirmDialog(
                                 VegasNativeAudioService.FormatBytes(estBytes),
                                 VegasNativeAudioService.FormatDuration(totalDur),
-                                eventCount);
+                                eventCount,
+                                resolvedTemp);
                             bool? dlgRes = dlg.ShowDialog();
                             if (dlgRes != true)
                             {
@@ -1525,7 +1564,8 @@ namespace VegasAudioSync.UI
                                 _vegas,
                                 request,
                                 msg => AppendLog(msg),
-                                () => _cancelRequested);
+                                () => _cancelRequested,
+                                customTemp);
                             ThrowIfProjectChanged(analysisGeneration);
                         }
                     }
@@ -1605,7 +1645,7 @@ namespace VegasAudioSync.UI
                     ThrowIfProjectChanged(analysisGeneration);
 
                     // Apply reconstructed positions to the VEGAS timeline
-                    bool preventCrossfades = ChkPreventCrossfades.IsChecked != false;
+                    bool preventCrossfades = true;
                     TimelineApplier.ApplyResult apply = TimelineApplier.ApplyManifest(
                         _vegas,
                         manifest,

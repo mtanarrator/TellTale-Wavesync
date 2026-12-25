@@ -11,13 +11,13 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 
 | | |
 | :--- | :--- |
-| **Latest release** | [v2.0.5](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
-| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.5.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.5/TellTale_WaveSync_Setup_v2.0.5.exe) |
-| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.5.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.5/TellTale_WaveSync_Setup_v2.0.5.msi) |
+| **Latest release** | [v2.0.6](https://github.com/mtanarrator/TellTale-Wavesync/releases/latest) |
+| **Installer (recommended)** | [TellTale_WaveSync_Setup_v2.0.6.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/TellTale_WaveSync_Setup_v2.0.6.exe) |
+| **MSI alternative** | [TellTale_WaveSync_Setup_v2.0.6.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/TellTale_WaveSync_Setup_v2.0.6.msi) |
 | **Checksums** | [SHA256SUMS.txt](SHA256SUMS.txt) |
-| **Release notes** | [RELEASE_NOTES_v2.0.5.md](RELEASE_NOTES_v2.0.5.md) |
+| **Release notes** | [RELEASE_NOTES_v2.0.6.md](RELEASE_NOTES_v2.0.6.md) |
 
-> The v2.0.5 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+> The v2.0.6 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
 
 ---
 
@@ -26,7 +26,10 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 - **1-Click Multi-Cam & Audio Sync:** Automatically aligns selected events or the entire project timeline.
 - **Recorded-Time Source Sync (v1.3):** Cameras that record many short clips are grouped by media folder. A few long clips establish the camera's clock, and every short clip is then positioned from its embedded recorded timestamp — so 2–4 second clips no longer produce random high-confidence matches.
 - **Global matching (v2.0):** Matches clips pairwise and solves the whole project as one relative graph, so no single master take is required. On by default, with automatic fallback to the legacy master-anchor pipeline. See [Global matching (v2)](#global-matching-v2).
-- **Ignore camera clocks (v1.4.1 / relabeled v2.0.3):** Bypasses Global Matching and shifts each already-organized device track as one rigid block using audio only, preserving existing timeline spacing. Useful when camera clocks jumped (e.g. DST) and tracks are already laid out. While ON, **Fix gradual sync drift**, **Repair dropped frames**, and **Keep overlapping clips on separate tracks** are locked. Located under **Advanced**.
+- **Improved UI (v2.0.6):** Engine & Clocks, Sync Options, Quick Presets and Advanced are collapsible sections with live summary pills. Sync Options starts expanded. The header adds **?** Feature Guide and **⚙** Settings buttons.
+- **Feature Guide (v2.0.6):** Click **?** for a quick reference covering every tool and toggle, including the recommended Organize then Sync workflow.
+- **Settings and custom temp folder (v2.0.6):** Click **⚙** to choose where Sync Natively writes temporary WAV files (or leave it blank for Windows `%TEMP%`), or to turn the disk-space warning back on. The chosen folder is shown in the Sync Natively confirmation prompt.
+- **Ignore camera clocks (v1.4.1 / relabeled v2.0.3):** Bypasses Global Matching and shifts each already-organized device track as one rigid block using audio only, preserving existing timeline spacing. Useful when camera clocks jumped (e.g. DST) and tracks are already laid out. While ON, **Fix gradual sync drift** and **Repair dropped frames** are locked. Located under **Advanced**.
 - **Grouped Atomic Sync (v1.4):** Grouped multi-channel audio and grouped A/V events are analyzed through a single audio-capable primary (the audio member when one exists), then moved, split and rate-matched as one unit while preserving every member's internal offset. Host-verified against VEGAS Pro 2027: VEGAS does not auto-move/split/rate companions, so the applier does it atomically inside one UndoBlock.
 - **Edit-Safe Apply (v1.4.2):** Results are matched back to clips by VEGAS' persistent `EventID` and checked against the position captured at analysis. If you move, trim, split, or delete a clip while a long sync is running, that result is skipped - it is never applied to a different clip that drifted into the old index.
 - **Honest Completion Status (v1.4.2):** The status line reports moved, skipped, and unaligned counts. Partial results say **Completed with warnings** instead of **Success**.
@@ -43,20 +46,20 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 - **Master Anchor / Locked Reference Track (v2.0.3):** Available in both Global Matching and legacy mode. Leave on **Auto (recommended)** to let all tracks move freely, or pick a specific track (e.g. your external audio recorder) to **lock every clip on that track in place** so only the other tracks move to align to it. Any clip that would fall before `0:00` relative to a locked track is refused cleanly instead of moving the locked track.
 - **Timeline Clock Inspector (v2.0.3):** Click **Inspect Clocks…** for a read-only popup showing each device's clip count, clock source (`Recorded date`, `Timecode`, `File modified`, or `None`), earliest/latest timestamps, span, and which device appears to have recorded first.
 - **Persistent Session Logs (v2.0.3):** Every sync run is automatically saved to a daily rolling log under `%LOCALAPPDATA%\TellTale\WaveSync\wavesync-YYYYMMDD.log` (~2 MB rotation cap, 7-day retention). Click **Open Logs** in the Activity Log header to open the folder directly.
-- **Crossfade Protection:** If aligned events would overlap on a track (which makes VEGAS insert crossfades), enable **Keep overlapping clips on separate tracks** to automatically add extra Sync Lanes of the matching type — video/audio lanes for grouped A/V clips (moved atomically), audio lanes for audio-only events — so nothing intersects.
+- **Overlap protection (always on, v2.0.6):** If aligned events would overlap on a track (which makes VEGAS insert crossfades), WaveSync automatically adds extra Sync Lanes of the matching type: video/audio lanes for grouped A/V clips (moved atomically), audio lanes for audio-only events, so nothing intersects. Unaligned clips that would collide with a synced take move to dedicated **Unaligned (Video)** and **Unaligned (Audio)** tracks, keeping linked A/V groups together.
 - **Sync Natively (v2.0.5):** On by default. VEGAS renders each clip's audio to a temporary WAV and WaveSync matches from those files instead of decoding the media itself. This gives more reliable results. Temporary files are deleted when syncing finishes. Projects over 12 hours of audio use FFmpeg automatically, and you can turn Sync Natively off to use FFmpeg at any time.
 - **Organize Tracks by Device:** Scan timeline media, group clips by recording device or media folder, preview the grouping (with clip counts and total runtime per device), then build paired **Video + Audio tracks per camera** (`CAM n - Name (V)/(A)`) and **one audio track per recorder** (`REC n - Name`). Optional checkboxes let you **Remove empty original tracks** (off by default) and **Start each device at 0:00**. The preview also lets you rename, include/exclude, merge, or split by **folder**, **FPS / Res** (e.g. `4K 25p` vs `1080p 60p`), or **audio format** (e.g. `PCM 2ch` vs `AAC 2ch`); the whole pass is one Undo step. Recommended order: **Organize first, then Sync**.
-- **Cancellable & Memory-Bounded:** The **Stop** button aborts a running analysis, and memory use stays flat even with hundreds of long clips. Video clip audio and crossfade prevention start **ON**; the remaining optional processing toggles start **OFF** so you can enable only what your project needs.
+- **Cancellable & Memory-Bounded:** The **Stop** button aborts a running analysis, and memory use stays flat even with hundreds of long clips. Include video clips and Sync Natively start **ON**; overlap protection is always on; the remaining optional processing toggles start **OFF** so you can enable only what your project needs.
 
 ---
 
 ## Installation
 
 ### Option 1: Windows Installer (Recommended)
-Download and run **`TellTale_WaveSync_Setup_v2.0.5.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
+Download and run **`TellTale_WaveSync_Setup_v2.0.6.exe`** from the Releases page. The installer places all required binaries into the newest detected VEGAS Pro version folder under `%ProgramData%\Vegas Pro\` or `%ProgramData%\VEGAS Pro\`, and removes legacy WaveSync files. It can also install to every detected VEGAS version in one pass.
 
 ### Option 2: Windows MSI
-Download and run **`TellTale_WaveSync_Setup_v2.0.5.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
+Download and run **`TellTale_WaveSync_Setup_v2.0.6.msi`**. It installs the same binaries and removes any prior Inno Setup WaveSync installation and registry entries.
 
 > **Note:** the MSI currently targets **VEGAS Pro 2027** only. Use the EXE installer if you need VEGAS 19–22 as well.
 
@@ -154,9 +157,9 @@ Run **Organize Tracks by Device/Folder** first, then **Sync**. Keep Global match
 | `Installer/` | Inno Setup (`TellTaleWaveSync_Installer.iss`) and WiX v4 MSI (`TellTaleWaveSync.wxs`) sources |
 | `TestHarness/` | Standalone verifier — `--longtest`, `--ordertest`, `--grouptest`, `--lanetest`, `--canceltest` |
 | `LICENSE` / `NOTICE` | Apache License 2.0 and attribution |
-| `CHANGELOG.md` | Full release history (v1.0 - v2.0.5) |
-| `RELEASE_NOTES_v2.0.5.md` | GitHub release body for Sync Natively, format splitting and safety guards |
-| `SHA256SUMS.txt` | Checksums for the v2.0.5 installers |
+| `CHANGELOG.md` | Full release history (v1.0 - v2.0.6) |
+| `RELEASE_NOTES_v2.0.6.md` | GitHub release body for Improved UI, Feature Guide, custom temp folder and overlap protection |
+| `SHA256SUMS.txt` | Checksums for the v2.0.6 installers |
 | `TellTale_WaveSync_Presentation.html` | Offline fullscreen presentation deck |
 | `telltale_wavesync_screenshot.png` | Offscreen-rendered UI screenshot |
 | `TellTale_WaveSync_YouTube_Thumbnail.png` | 1280×720 showcase thumbnail |
@@ -186,7 +189,7 @@ ISCC.exe Installer\TellTaleWaveSync_Installer.iss
 
 # WiX v4 (run from the Installer folder: the .wxs paths are relative to it)
 cd Installer
-wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.5.msi
+wix build TellTaleWaveSync.wxs -arch x64 -ext WixToolset.UI.wixext -o Output\TellTale_WaveSync_Setup_v2.0.6.msi
 cd ..
 ```
 
@@ -196,7 +199,7 @@ cd ..
 
 ```powershell
 cd vegas_sync_core
-cargo test                      # 124 tests: global graph/fallback, clocks, long-take, source-clock, preserve-order
+cargo test                      # 125 tests: global graph/fallback, clocks, long-take, source-clock, preserve-order
 
 cd ..
 dotnet build TestHarness\TestHarness.csproj -c Release

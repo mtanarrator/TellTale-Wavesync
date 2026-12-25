@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
              d:DesignHeight="700" d:DesignWidth="440"
-             Background="#0E1015" Foreground="#E2E4E9" FontFamily="Segoe UI" FontSize="12">
+             Background="#0D0E11" Foreground="#E2E4E9" FontFamily="Segoe UI" FontSize="12">
 
     <UserControl.Resources>
         <!-- Modern Neon Gradient Palette -->
@@ -19,12 +19,36 @@
             <GradientStop Color="#00F5A0" Offset="1.0"/>
         </LinearGradientBrush>
 
-        <SolidColorBrush x:Key="SurfaceDark" Color="#151720"/>
-        <SolidColorBrush x:Key="SurfaceCard" Color="#1A1D27"/>
-        <SolidColorBrush x:Key="SurfaceCardBorder" Color="#282C3D"/>
-        <SolidColorBrush x:Key="SurfaceCardBorderHover" Color="#3E455E"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#8B92A5"/>
-        <SolidColorBrush x:Key="TextBright" Color="#F4F5F8"/>
+        <SolidColorBrush x:Key="SurfaceDark" Color="#111317"/>
+        <SolidColorBrush x:Key="SurfaceCard" Color="#14161B"/>
+        <SolidColorBrush x:Key="SurfaceCardBorder" Color="#242730"/>
+        <SolidColorBrush x:Key="SurfaceCardBorderHover" Color="#393E4D"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#8A91A2"/>
+        <SolidColorBrush x:Key="TextBright" Color="#F2F4F8"/>
+
+        <!-- Matte Charcoal Diagonal-Hatch Divider Brush -->
+        <DrawingBrush x:Key="DiagonalHatchBrush" Viewport="0,0,6,6" ViewportUnits="Absolute" TileMode="Tile">
+            <DrawingBrush.Drawing>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#2A2E3A" Thickness="1"/>
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <LineGeometry StartPoint="0,6" EndPoint="6,0"/>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <!-- Inspector Live State Pill Style -->
+        <Style x:Key="StatePillBorder" TargetType="Border">
+            <Setter Property="Background" Value="#1B1E26"/>
+            <Setter Property="BorderBrush" Value="#2B303D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="7,1.5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
 
         <!-- Sleek Modern Studio Toggle Switch Template for CheckBox -->
         <Style x:Key="ModernToggleSwitch" TargetType="CheckBox">
@@ -141,6 +165,46 @@
             </Setter>
         </Style>
 
+        <!-- Dark Collapsible Section Header (Full-width for right-edge live state pills) -->
+        <Style x:Key="DarkExpanderToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="Transparent" Padding="0,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Path x:Name="Arrow" Grid.Column="0" Data="M 0 0 L 4 4 L 0 8" Stroke="#8A91A2"
+                                      StrokeThickness="1.5" Margin="0,0,8,0"
+                                      VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="90"/>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Arrow" Property="Stroke" Value="#00E5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Arrow" Property="Stroke" Value="#00E5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Arrow" Property="Stroke" Value="#00E5FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Custom Dark ScrollBar -->
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="6"/>
@@ -173,34 +237,123 @@
             <RowDefinition Height="Auto"/> <!-- Action Controls -->
         </Grid.RowDefinitions>
 
-        <!-- 1. Header / Brand Hero -->
-        <Grid Grid.Row="0" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <!-- 1. Header / Shadow-Illuminated WAVESYNC + Non-Overlapping Pulse Wave -->
+        <Border Grid.Row="0" CornerRadius="8" Background="#111317" BorderBrush="#242832" BorderThickness="1"
+                Margin="0,0,0,10" ClipToBounds="True">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="24"/>
+                </Grid.RowDefinitions>
 
-            <!-- Vector Brand Emblem (Phase Alignment Icon) -->
-            <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8" Background="#161925" BorderBrush="#2C3248" BorderThickness="1" Margin="0,0,10,0">
-                <Path Data="M 6,18 Q 11,8 16,18 T 26,18 T 30,18 M 6,21 Q 12,28 18,21 T 26,21"
-                      Stroke="{StaticResource BrandCyanGradient}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+                <!-- Row 0: Title (hidden in shadows, illuminated by passing pulse) + Utility Buttons -->
+                <Grid Grid.Row="0" Margin="12,10,10,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="TELLTALE" FontSize="11" FontWeight="Bold" Foreground="#8E95A5" Margin="0,0,4,0" VerticalAlignment="Bottom"/>
-                    <TextBlock Text="WAVESYNC" FontSize="16" FontWeight="Black" VerticalAlignment="Bottom">
+                    <TextBlock Grid.Column="0" Text="WAVESYNC" FontSize="20" FontWeight="Black"
+                               VerticalAlignment="Center" HorizontalAlignment="Left">
                         <TextBlock.Foreground>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                <GradientStop Color="#00E5FF" Offset="0"/>
-                                <GradientStop Color="#0088FF" Offset="1"/>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0" MappingMode="RelativeToBoundingBox">
+                                <LinearGradientBrush.RelativeTransform>
+                                    <TranslateTransform x:Name="TitleLightSweep" X="-1.2"/>
+                                </LinearGradientBrush.RelativeTransform>
+                                <GradientStop Color="#232730" Offset="0.0"/>
+                                <GradientStop Color="#232730" Offset="0.30"/>
+                                <GradientStop Color="#00E5FF" Offset="0.45"/>
+                                <GradientStop Color="#E8FFFF" Offset="0.50"/>
+                                <GradientStop Color="#00F5A0" Offset="0.55"/>
+                                <GradientStop Color="#232730" Offset="0.70"/>
+                                <GradientStop Color="#232730" Offset="1.0"/>
                             </LinearGradientBrush>
                         </TextBlock.Foreground>
+                        <TextBlock.Triggers>
+                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                        <DoubleAnimation Storyboard.TargetName="TitleLightSweep" Storyboard.TargetProperty="X"
+                                                         From="-0.85" To="0.85" Duration="0:0:5.5">
+                                            <DoubleAnimation.EasingFunction>
+                                                <SineEase EasingMode="EaseInOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </TextBlock.Triggers>
                     </TextBlock>
-                </StackPanel>
-            </StackPanel>
-        </Grid>
+
+                    <!-- Header Utility Buttons (Guide + Settings) -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="BtnHelpGuide" Content="?" Width="32" Height="32" Padding="0" FontSize="14" FontWeight="Bold"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                Margin="0,0,6,0" Style="{StaticResource ModernSecondaryButton}" Click="BtnHelpGuide_Click"
+                                ToolTip="Open the WaveSync Feature Guide explaining every button and option."/>
+                        <Button x:Name="BtnSettings" Content="⚙" Width="32" Height="32" Padding="0" FontSize="15"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                Style="{StaticResource ModernSecondaryButton}" Click="BtnSettings_Click"
+                                ToolTip="Configure temporary sync folder (Sync Natively) and prompt preferences."/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Row 1: Dedicated Pulse Wave Strip (zero text overlap) -->
+                <Grid Grid.Row="1" ClipToBounds="True" IsHitTestVisible="False">
+                    <!-- Soft ambient glow beneath the wave -->
+                    <Ellipse Width="220" Height="44" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="20,0,0,-24">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#2600E5FF" Offset="0"/>
+                                <GradientStop Color="#1200F5A0" Offset="0.5"/>
+                                <GradientStop Color="#00000000" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+
+                    <Canvas Height="24" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                        <Path Data="M -10,14 C 45,14 75,20 125,12 C 175,4 215,18 270,11 C 325,4 365,16 440,10"
+                              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                            <Path.Stroke>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#0000E5FF" Offset="0"/>
+                                    <GradientStop Color="#8800E5FF" Offset="0.25"/>
+                                    <GradientStop Color="#BB00F5A0" Offset="0.75"/>
+                                    <GradientStop Color="#0000F5A0" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Path.Stroke>
+                            <Path.Effect>
+                                <DropShadowEffect Color="#00E5FF" BlurRadius="8" ShadowDepth="0" Opacity="0.7"/>
+                            </Path.Effect>
+                        </Path>
+
+                        <!-- Luminous Pulse Orb synced to the exact same 5.5s sweep as the WAVESYNC illumination -->
+                        <Ellipse x:Name="WaveOrb" Width="8" Height="8" Fill="#E8FFFF" Canvas.Left="0" Canvas.Top="8">
+                            <Ellipse.Effect>
+                                <DropShadowEffect Color="#00E5FF" BlurRadius="12" ShadowDepth="0" Opacity="0.95"/>
+                            </Ellipse.Effect>
+                            <Ellipse.RenderTransform>
+                                <TranslateTransform x:Name="WaveOrbTransform" X="12" Y="0"/>
+                            </Ellipse.RenderTransform>
+                            <Ellipse.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                            <DoubleAnimation Storyboard.TargetName="WaveOrbTransform" Storyboard.TargetProperty="X"
+                                                             From="12" To="240" Duration="0:0:5.5">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <SineEase EasingMode="EaseInOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Ellipse.Triggers>
+                        </Ellipse>
+                    </Canvas>
+                </Grid>
+            </Grid>
+        </Border>
 
         <!-- 2. Scrollable Body -->
         <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
@@ -211,12 +364,12 @@
                 <Border Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource SurfaceCardBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
                     <StackPanel>
                         <!-- Step 1: Prepare & Inspect -->
-                        <Grid Margin="0,0,0,12">
+                        <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="BtnOrganizeDevices" Grid.Column="0" Content="Organize Tracks by Device…" Height="32" FontSize="11.5" FontWeight="SemiBold"
+                            <Button x:Name="BtnOrganizeDevices" Grid.Column="0" Content="Organize Tracks by Device…" Height="32" Padding="10,0" FontSize="11.5" FontWeight="SemiBold"
                                     HorizontalAlignment="Stretch" Margin="0,0,6,0"
                                     Style="{StaticResource ModernSecondaryButton}" Click="BtnOrganizeDevices_Click"
                                     ToolTip="Scans timeline media, groups clips by camera or recorder, and creates paired Video + Audio tracks per camera and one Audio track per recorder. Nothing changes until you confirm the preview."/>
@@ -226,144 +379,173 @@
                                     ToolTip="Read-only clock report: shows what timestamps/timecodes each device has and which device appears to have recorded first."/>
                         </Grid>
 
-                        <!-- Engine & Clocks (primary deciding factors) -->
-                        <TextBlock Text="ENGINE &amp; CLOCKS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,0,0,4"/>
+                        <!-- Diagonal-Hatch Accent Strip (Coal-card style) -->
+                        <Border Height="6" Background="{StaticResource DiagonalHatchBrush}" Margin="0,2,0,10" CornerRadius="2"/>
 
-                        <CheckBox x:Name="ChkGlobalMatching" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
-                                  ToolTip="Matches all clips pairwise and solves them together instead of using one master anchor. Falls back automatically for very large or sparse projects.">
-                            <StackPanel>
-                                <TextBlock Text="Global matching (recommended)" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Solves all clips together instead of one master anchor" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <TextBlock Text="TIME SOURCE" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
-                                   ToolTip="Which clock the engine trusts for ordering and placing unsynced clips."/>
-                        <ComboBox x:Name="CmbTimeSource"
-                                  Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
-                                  Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
-                                  Cursor="Hand" ToolTip="Which clock the engine trusts for ordering and placing unsynced clips.">
-                            <ComboBox.ItemContainerStyle>
-                                <Style TargetType="ComboBoxItem">
-                                    <Setter Property="Foreground" Value="#000000"/>
-                                </Style>
-                            </ComboBox.ItemContainerStyle>
-                            <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
-                            <ComboBoxItem Content="Recorded date" Tag="recorded" Foreground="#000000"/>
-                            <ComboBoxItem Content="Timecode" Tag="timecode" Foreground="#000000"/>
-                            <ComboBoxItem Content="Filename timestamp" Tag="filename" Foreground="#000000"/>
-                            <ComboBoxItem Content="File modified time" Tag="file_time" Foreground="#000000"/>
-                            <ComboBoxItem Content="Ignore" Tag="ignore" Foreground="#000000"/>
-                        </ComboBox>
-
-                        <TextBlock Text="CLIP ORDER" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
-                                   ToolTip="How clips from the same device are ordered when audio alone cannot decide."/>
-                        <ComboBox x:Name="CmbClipOrder"
-                                  Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
-                                  Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
-                                  Cursor="Hand" ToolTip="How clips from the same device are ordered when audio alone cannot decide.">
-                            <ComboBox.ItemContainerStyle>
-                                <Style TargetType="ComboBoxItem">
-                                    <Setter Property="Foreground" Value="#000000"/>
-                                </Style>
-                            </ComboBox.ItemContainerStyle>
-                            <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
-                            <ComboBoxItem Content="Strict file/recorded order" Tag="strict" Foreground="#000000"/>
-                            <ComboBoxItem Content="Timecode order" Tag="timecode" Foreground="#000000"/>
-                            <ComboBoxItem Content="Preserve timeline order" Tag="preserve" Foreground="#000000"/>
-                            <ComboBoxItem Content="No ordering" Tag="none" Foreground="#000000"/>
-                        </ComboBox>
-
-                        <!-- Everyday Sync Options -->
-                        <TextBlock Text="SYNC OPTIONS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,14,0,4"/>
-
-                        <CheckBox x:Name="ChkIncludeVideo" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
-                                  ToolTip="Use for multicam shoots where each camera recorded scratch audio; slower than audio-only syncing but aligns the video clips too.">
-                            <StackPanel>
-                                <TextBlock Text="Include video clips" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Aligns camera clips using their embedded scratch audio" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <CheckBox x:Name="ChkSelectedOnly" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
-                                  ToolTip="Use when only a few takes are out of sync; anything outside the timeline selection is left untouched, so the rest of the project keeps its current offsets.">
-                            <StackPanel>
-                                <TextBlock Text="Selected clips only" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Unchecked: sync the whole project" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <CheckBox x:Name="ChkPreventCrossfades" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
-                                  ToolTip="Recommended for multicam; overlapping synced clips land on extra sync lanes instead of crossfading, which means a taller track stack in the timeline.">
-                            <StackPanel>
-                                <TextBlock Text="Keep overlapping clips on separate tracks" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Adds Sync Lanes instead of crossfading" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <CheckBox x:Name="ChkUseVegasNativeAudio" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
-                                  ToolTip="Hybrid mode: renders each clip's audio through VEGAS Pro to temporary WAVs for exact 0.0 ms alignment on projects up to 12 hours total audio, then deletes the temp files immediately. Longer projects automatically use FFmpeg streaming.">
-                            <StackPanel>
-                                <TextBlock Text="Sync Natively" FontSize="12" Foreground="#E7E9EF"/>
-                                <TextBlock Text="Uses VEGAS's own audio for exact sync (up to 12h); auto-switches to FFmpeg above 12h" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </CheckBox>
-
-                        <!-- Quick Presets -->
-                        <TextBlock Text="QUICK PRESETS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,12,0,6"/>
-                        <UniformGrid Columns="2" Margin="0,0,0,4">
-                            <Button x:Name="BtnPresetMulticam" Content="Multicam" Height="28" FontSize="11" Margin="0,0,3,4"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetMulticam_Click"
-                                    ToolTip="Cameras plus scratch audio: sync video clips and keep overlaps on separate tracks."/>
-                            <Button x:Name="BtnPresetLongRecording" Content="Long recording" Height="28" FontSize="11" Margin="3,0,0,4"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetLongRecording_Click"
-                                    ToolTip="Long takes whose clocks drift: adds drift correction and maximum precision, so syncing takes longer."/>
-                            <Button x:Name="BtnPresetDamaged" Content="Damaged footage" Height="28" FontSize="11" Margin="0,0,3,0"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="PresetDamaged_Click"
-                                    ToolTip="Phone or screen captures with dropped frames: repairs VFR gaps and uses maximum precision."/>
-                            <Button x:Name="BtnResetRecommended" Content="Reset defaults" Height="28" FontSize="11" Margin="3,0,0,0"
-                                    Style="{StaticResource ModernSecondaryButton}" Click="ResetRecommended_Click"
-                                    ToolTip="Back to the recommended settings: video syncing, lane splitting and global matching on, everything else off."/>
-                        </UniformGrid>
-
-                        <!-- Advanced (edge cases & overrides) -->
-                        <Expander x:Name="ExpAdvanced" IsExpanded="False" Margin="0,10,0,0" Foreground="#E7E9EF">
+                        <!-- Engine & Clocks (collapsible with live state pill) -->
+                        <Expander x:Name="ExpEngineClocks" IsExpanded="False" Margin="0,0,0,0" Foreground="#E7E9EF" HorizontalContentAlignment="Stretch">
                             <Expander.Resources>
-                                <!-- Dark header: the default Expander chrome is light-themed. -->
-                                <Style TargetType="ToggleButton">
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ToggleButton">
-                                                <Border Background="Transparent" Padding="0,2">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Path x:Name="Arrow" Data="M 0 0 L 4 4 L 0 8" Stroke="#A7AEC2"
-                                                              StrokeThickness="1.4" Margin="0,0,8,0"
-                                                              VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
-                                                        <ContentPresenter VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsChecked" Value="True">
-                                                        <Setter TargetName="Arrow" Property="RenderTransform">
-                                                            <Setter.Value>
-                                                                <RotateTransform Angle="90"/>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </Trigger>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Arrow" Property="Stroke" Value="#00E5FF"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                                        <Setter TargetName="Arrow" Property="Stroke" Value="#00E5FF"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource DarkExpanderToggleStyle}"/>
                             </Expander.Resources>
                             <Expander.Header>
-                                <TextBlock Text="ADVANCED (DRIFT, VFR, IGNORE CLOCKS)" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2"/>
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="ENGINE &amp; CLOCKS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Style="{StaticResource StatePillBorder}">
+                                        <TextBlock x:Name="PillEngineClocks" Text="Global · Auto" FontSize="10" Foreground="#00E5FF"/>
+                                    </Border>
+                                </Grid>
+                            </Expander.Header>
+                            <StackPanel Margin="0,6,0,2">
+                                <CheckBox x:Name="ChkGlobalMatching" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
+                                          ToolTip="Matches all clips pairwise and solves them together instead of using one master anchor. Falls back automatically for very large or sparse projects.">
+                                    <StackPanel>
+                                        <TextBlock Text="Global matching (recommended)" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="Solves all clips together instead of one master anchor" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <TextBlock Text="TIME SOURCE" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
+                                           ToolTip="Which clock the engine trusts for ordering and placing unsynced clips."/>
+                                <ComboBox x:Name="CmbTimeSource"
+                                          Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
+                                          Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
+                                          Cursor="Hand" ToolTip="Which clock the engine trusts for ordering and placing unsynced clips.">
+                                    <ComboBox.ItemContainerStyle>
+                                        <Style TargetType="ComboBoxItem">
+                                            <Setter Property="Foreground" Value="#000000"/>
+                                        </Style>
+                                    </ComboBox.ItemContainerStyle>
+                                    <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Recorded date" Tag="recorded" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Timecode" Tag="timecode" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Filename timestamp" Tag="filename" Foreground="#000000"/>
+                                    <ComboBoxItem Content="File modified time" Tag="file_time" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Ignore" Tag="ignore" Foreground="#000000"/>
+                                </ComboBox>
+
+                                <TextBlock Text="CLIP ORDER" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" Margin="0,10,0,4"
+                                           ToolTip="How clips from the same device are ordered when audio alone cannot decide."/>
+                                <ComboBox x:Name="CmbClipOrder"
+                                          Height="30" VerticalContentAlignment="Center" HorizontalAlignment="Stretch"
+                                          Background="#12141D" Foreground="#000000" BorderBrush="#2F354A"
+                                          Cursor="Hand" ToolTip="How clips from the same device are ordered when audio alone cannot decide.">
+                                    <ComboBox.ItemContainerStyle>
+                                        <Style TargetType="ComboBoxItem">
+                                            <Setter Property="Foreground" Value="#000000"/>
+                                        </Style>
+                                    </ComboBox.ItemContainerStyle>
+                                    <ComboBoxItem Content="Auto (recommended)" Tag="auto" IsSelected="True" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Strict file/recorded order" Tag="strict" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Timecode order" Tag="timecode" Foreground="#000000"/>
+                                    <ComboBoxItem Content="Preserve timeline order" Tag="preserve" Foreground="#000000"/>
+                                    <ComboBoxItem Content="No ordering" Tag="none" Foreground="#000000"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Expander>
+
+                        <Border Height="1" Background="#23293A" Margin="0,8,0,8"/>
+
+                        <!-- Everyday Sync Options (collapsible with live state pill) -->
+                        <Expander x:Name="ExpSyncOptions" IsExpanded="True" Margin="0,0,0,0" Foreground="#E7E9EF" HorizontalContentAlignment="Stretch">
+                            <Expander.Resources>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource DarkExpanderToggleStyle}"/>
+                            </Expander.Resources>
+                            <Expander.Header>
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="SYNC OPTIONS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Style="{StaticResource StatePillBorder}">
+                                        <TextBlock x:Name="PillSyncOptions" Text="Native · Video" FontSize="10" Foreground="#00E5FF"/>
+                                    </Border>
+                                </Grid>
+                            </Expander.Header>
+                            <StackPanel Margin="0,6,0,2">
+                                <CheckBox x:Name="ChkIncludeVideo" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
+                                          ToolTip="Use for multicam shoots where each camera recorded scratch audio; slower than audio-only syncing but aligns the video clips too.">
+                                    <StackPanel>
+                                        <TextBlock Text="Include video clips" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="Aligns camera clips using their embedded scratch audio" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <CheckBox x:Name="ChkSelectedOnly" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"
+                                          ToolTip="Use when only a few takes are out of sync; anything outside the timeline selection is left untouched, so the rest of the project keeps its current offsets.">
+                                    <StackPanel>
+                                        <TextBlock Text="Selected clips only" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="Unchecked: sync the whole project" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <CheckBox x:Name="ChkUseVegasNativeAudio" Style="{StaticResource ModernToggleSwitch}" IsChecked="True"
+                                          ToolTip="Hybrid mode: renders each clip's audio through VEGAS Pro to temporary WAVs for exact 0.0 ms alignment on projects up to 12 hours total audio, then deletes the temp files immediately. Longer projects automatically use FFmpeg streaming.">
+                                    <StackPanel>
+                                        <TextBlock Text="Sync Natively" FontSize="12" Foreground="#E7E9EF"/>
+                                        <TextBlock Text="Uses VEGAS's own audio for exact sync (up to 12h); auto-switches to FFmpeg above 12h" FontSize="11" Foreground="#A0A8BC" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </StackPanel>
+                        </Expander>
+
+                        <Border Height="1" Background="#23293A" Margin="0,10,0,10"/>
+
+                        <!-- Quick Presets (collapsible with state pill) -->
+                        <Expander x:Name="ExpQuickPresets" IsExpanded="False" Margin="0,0,0,0" Foreground="#E7E9EF" HorizontalContentAlignment="Stretch">
+                            <Expander.Resources>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource DarkExpanderToggleStyle}"/>
+                            </Expander.Resources>
+                            <Expander.Header>
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="QUICK PRESETS" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Style="{StaticResource StatePillBorder}">
+                                        <TextBlock x:Name="PillQuickPresets" Text="Multicam" FontSize="10" Foreground="#9AA3B5"/>
+                                    </Border>
+                                </Grid>
+                            </Expander.Header>
+                            <UniformGrid Columns="2" Margin="0,8,0,2">
+                                <Button x:Name="BtnPresetMulticam" Content="Multicam" Height="28" FontSize="11" Margin="0,0,3,4"
+                                        Style="{StaticResource ModernSecondaryButton}" Click="PresetMulticam_Click"
+                                        ToolTip="Cameras plus scratch audio: sync video clips and keep overlaps on separate tracks."/>
+                                <Button x:Name="BtnPresetLongRecording" Content="Long recording" Height="28" FontSize="11" Margin="3,0,0,4"
+                                        Style="{StaticResource ModernSecondaryButton}" Click="PresetLongRecording_Click"
+                                        ToolTip="Long takes whose clocks drift: adds drift correction and maximum precision, so syncing takes longer."/>
+                                <Button x:Name="BtnPresetDamaged" Content="Damaged footage" Height="28" FontSize="11" Margin="0,0,3,0"
+                                        Style="{StaticResource ModernSecondaryButton}" Click="PresetDamaged_Click"
+                                        ToolTip="Phone or screen captures with dropped frames: repairs VFR gaps and uses maximum precision."/>
+                                <Button x:Name="BtnResetRecommended" Content="Reset defaults" Height="28" FontSize="11" Margin="3,0,0,0"
+                                        Style="{StaticResource ModernSecondaryButton}" Click="ResetRecommended_Click"
+                                        ToolTip="Back to the recommended settings: video syncing, lane splitting and global matching on, everything else off."/>
+                            </UniformGrid>
+                        </Expander>
+
+                        <Border Height="1" Background="#23293A" Margin="0,8,0,8"/>
+
+                        <!-- Advanced (collapsible with live state pill) -->
+                        <Expander x:Name="ExpAdvanced" IsExpanded="False" Margin="0,0,0,0" Foreground="#E7E9EF" HorizontalContentAlignment="Stretch">
+                            <Expander.Resources>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource DarkExpanderToggleStyle}"/>
+                            </Expander.Resources>
+                            <Expander.Header>
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="ADVANCED" FontSize="11" FontWeight="Bold" Foreground="#A7AEC2" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="1" Style="{StaticResource StatePillBorder}">
+                                        <TextBlock x:Name="PillAdvanced" Text="Standard" FontSize="10" Foreground="#9AA3B5"/>
+                                    </Border>
+                                </Grid>
                             </Expander.Header>
                             <StackPanel Margin="0,6,0,0">
                                 <CheckBox x:Name="ChkDetectDrift" Style="{StaticResource ModernToggleSwitch}" IsChecked="False"

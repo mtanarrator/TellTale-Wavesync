@@ -109,11 +109,31 @@ namespace VegasAudioSync.Services
         /// and rewrites the request's <see cref="EventDescriptor"/> file paths to point at
         /// those WAVs. Must be called on the VEGAS UI thread.
         /// </summary>
+        public static string ResolveTempBaseDirectory(string customTempFolder)
+        {
+            if (!string.IsNullOrWhiteSpace(customTempFolder))
+            {
+                try
+                {
+                    string trimmed = customTempFolder.Trim();
+                    if (!Directory.Exists(trimmed))
+                        Directory.CreateDirectory(trimmed);
+                    return trimmed;
+                }
+                catch
+                {
+                    // Fall back to system %TEMP% if custom path is invalid/unwritable.
+                }
+            }
+            return Path.GetTempPath();
+        }
+
         public static NativeAudioSession PrepareNativeAudio(
             Vegas vegas,
             SyncTaskRequest request,
             Action<string> logCallback = null,
-            Func<bool> shouldCancel = null)
+            Func<bool> shouldCancel = null,
+            string customTempFolder = null)
         {
             if (vegas == null || vegas.Project == null || request == null || request.Tracks == null)
                 return new NativeAudioSession(null);
@@ -125,8 +145,9 @@ namespace VegasAudioSync.Services
                 return new NativeAudioSession(null);
             }
 
+            string baseDir = ResolveTempBaseDirectory(customTempFolder);
             string tempDir = Path.Combine(
-                Path.GetTempPath(),
+                baseDir,
                 "WaveSyncNative_" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tempDir);
             var session = new NativeAudioSession(tempDir);

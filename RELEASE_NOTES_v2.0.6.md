@@ -1,0 +1,35 @@
+# TellTale WaveSync v2.0.6
+
+**Improved UI, a built-in Feature Guide, a custom temp folder for Sync Natively, and cleaner handling of unaligned clips.**
+
+Website: [www.telltale.video](https://www.telltale.video)  
+Authored by **Mohamed Anis** (**TellTale FX**)
+
+---
+
+## What's new
+
+### Improved UI
+Engine & Clocks, Sync Options, Quick Presets and Advanced are now collapsible sections, each with a live summary pill such as **Global · Auto** or **Native · Video**. Sync Options starts expanded so the everyday controls stay one glance away. The header has been refreshed with the new **?** Feature Guide and **⚙** Settings buttons.
+
+### Feature Guide
+A new **?** button opens the WaveSync Feature Guide, a quick reference for every tool and toggle, including the recommended Organize then Sync workflow.
+
+### Settings and custom temp folder
+The new **⚙** button opens Settings. Choose where Sync Natively writes temporary WAV files (for example a fast scratch SSD), or leave it blank to use Windows `%TEMP%`. The same dialog lets you turn the disk-space warning back on. The chosen folder is shown in the Sync Natively confirmation prompt.
+
+### Overlap protection is always on
+Overlapping synced clips always go to extra Sync Lanes instead of crossfading. Unaligned clips that would collide with a synced take move to dedicated **Unaligned (Video)** and **Unaligned (Audio)** tracks, with linked A/V groups kept together.
+
+The matching engine is unchanged from v2.0.5.
+
+## Download
+
+- [TellTale_WaveSync_Setup_v2.0.6.exe](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/TellTale_WaveSync_Setup_v2.0.6.exe)
+- [TellTale_WaveSync_Setup_v2.0.6.msi](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/TellTale_WaveSync_Setup_v2.0.6.msi)
+- [TellTale_WaveSync_v2.0.6_DLLs_and_Installer.zip](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/TellTale_WaveSync_v2.0.6_DLLs_and_Installer.zip)
+- [SHA256SUMS.txt](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/SHA256SUMS.txt)
+
+The v2.0.6 installers are not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+
+Project: https://github.com/mtanarrator/TellTale-Wavesync

@@ -4,7 +4,7 @@
 ; =====================================================================
 
 #define AppName "TellTale WaveSync"
-#define AppVersion "2.0.5"
+#define AppVersion "2.0.6"
 #define AppPublisher "TellTale FX"
 #define AppURL "https://www.telltale.video"
 ; Base directory is the folder holding this script (the repo's "Installer" folder),

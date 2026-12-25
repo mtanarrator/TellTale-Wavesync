@@ -310,7 +310,16 @@ namespace VegasAudioSync.Services
 
                 if (preventCrossfades && !preserveTrackLayout && changedVegasEventIds.Count > 0)
                 {
-                    applyResult.LanesCreated = SeparateOverlappingEvents(
+                    applyResult.LanesCreated += MoveCollidingUnalignedClips(
+                        vegas,
+                        trackSnapshot,
+                        manifest,
+                        vegasIdBySyncId,
+                        eventByVegasId,
+                        changedVegasEventIds,
+                        logCallback);
+
+                    applyResult.LanesCreated += SeparateOverlappingEvents(
                         vegas,
                         trackSnapshot,
                         changedVegasEventIds,
@@ -1439,6 +1448,166 @@ namespace VegasAudioSync.Services
         ///   - video tracks for video events (they keep their own embedded audio)
         ///   - audio tracks for audio-only events
         /// </summary>
+        /// <summary>
+        /// Moves unaligned events that would collide with synced (moved) events on the same
+        /// track onto dedicated "Unaligned (Video)" / "Unaligned (Audio)" tracks, preserving
+        /// A/V group membership so untouched B-roll is never mashed inside synced takes.
+        /// </summary>
+        private static int MoveCollidingUnalignedClips(
+            Vegas vegas,
+            List<Track> trackSnapshot,
+            SyncManifest manifest,
+            Dictionary<string, long> vegasIdBySyncId,
+            Dictionary<long, TrackEvent> eventByVegasId,
+            HashSet<long> changedVegasEventIds,
+            Action<string> logCallback)
+        {
+            var unalignedIds = new HashSet<long>();
+            foreach (var res in manifest.Events)
+            {
+                if (res == null || res.IsAligned) continue;
+                long vegasId;
+                if (vegasIdBySyncId.TryGetValue(res.EventId, out vegasId)
+                    && !changedVegasEventIds.Contains(vegasId)
+                    && eventByVegasId.ContainsKey(vegasId))
+                {
+                    unalignedIds.Add(vegasId);
+                }
+            }
+
+            if (unalignedIds.Count == 0) return 0;
+
+            var collidingUnits = new List<List<TrackEvent>>();
+            var visitedIds = new HashSet<long>();
+
+            foreach (Track track in trackSnapshot)
+            {
+                if (track == null || !track.IsValid()) continue;
+
+                var movedRanges = new List<Tuple<double, double>>();
+                var trackUnaligned = new List<TrackEvent>();
+                foreach (TrackEvent ev in track.Events)
+                {
+                    if (ev == null || !ev.IsValid()) continue;
+                    if (changedVegasEventIds.Contains(ev.EventID))
+                    {
+                        movedRanges.Add(Tuple.Create(ev.Start.ToMilliseconds(), ev.End.ToMilliseconds()));
+                    }
+                    else if (unalignedIds.Contains(ev.EventID))
+                    {
+                        trackUnaligned.Add(ev);
+                    }
+                }
+
+                if (movedRanges.Count == 0 || trackUnaligned.Count == 0) continue;
+
+                foreach (TrackEvent ev in trackUnaligned)
+                {
+                    if (visitedIds.Contains(ev.EventID)) continue;
+                    double s = ev.Start.ToMilliseconds();
+                    double e = ev.End.ToMilliseconds();
+                    bool overlapsMoved = false;
+                    foreach (var r in movedRanges)
+                    {
+                        if (s < r.Item2 - 1.0 && e > r.Item1 + 1.0)
+                        {
+                            overlapsMoved = true;
+                            break;
+                        }
+                    }
+                    if (!overlapsMoved) continue;
+
+                    var unit = new List<TrackEvent>();
+                    if (ev.IsGrouped && ev.Group != null)
+                    {
+                        foreach (TrackEvent member in ev.Group)
+                        {
+                            if (member != null && member.IsValid() && !changedVegasEventIds.Contains(member.EventID))
+                            {
+                                unit.Add(member);
+                                visitedIds.Add(member.EventID);
+                            }
+                        }
+                    }
+                    if (unit.Count == 0)
+                    {
+                        unit.Add(ev);
+                        visitedIds.Add(ev.EventID);
+                    }
+                    collidingUnits.Add(unit);
+                }
+            }
+
+            if (collidingUnits.Count == 0) return 0;
+
+            VideoTrack unalignedVideo = null;
+            AudioTrack unalignedAudio = null;
+            int tracksCreated = 0;
+            int movedCount = 0;
+
+            foreach (var unit in collidingUnits)
+            {
+                bool reGroup = unit.Count > 1;
+                foreach (TrackEvent member in unit)
+                {
+                    if (member == null || !member.IsValid() || member.Track == null) continue;
+                    try
+                    {
+                        if (member.Track.IsVideo())
+                        {
+                            if (unalignedVideo == null)
+                            {
+                                unalignedVideo = new VideoTrack(vegas.Project, vegas.Project.Tracks.Count, "Unaligned (Video)");
+                                vegas.Project.Tracks.Add(unalignedVideo);
+                                tracksCreated++;
+                            }
+                            member.Track = unalignedVideo;
+                            movedCount++;
+                        }
+                        else if (member.Track.IsAudio())
+                        {
+                            if (unalignedAudio == null)
+                            {
+                                unalignedAudio = new AudioTrack(vegas.Project, vegas.Project.Tracks.Count, "Unaligned (Audio)");
+                                vegas.Project.Tracks.Add(unalignedAudio);
+                                tracksCreated++;
+                            }
+                            member.Track = unalignedAudio;
+                            movedCount++;
+                        }
+                    }
+                    catch
+                    {
+                        // Best-effort relocation
+                    }
+                }
+
+                if (reGroup)
+                {
+                    try
+                    {
+                        bool stillGrouped = unit[0].IsGrouped && unit[0].Group != null && unit[0].Group.Count >= unit.Count;
+                        if (!stillGrouped)
+                        {
+                            var grp = new TrackEventGroup(vegas.Project);
+                            vegas.Project.Groups.Add(grp);
+                            foreach (var m in unit)
+                            {
+                                if (m != null && m.IsValid()) grp.Add(m);
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            if (movedCount > 0)
+            {
+                logCallback?.Invoke($"Moved {movedCount} colliding unaligned event(s) onto dedicated Unaligned track(s) so they don't intersect synced clips.");
+            }
+            return tracksCreated;
+        }
+
         private static int SeparateOverlappingEvents(
             Vegas vegas,
             List<Track> trackSnapshot,

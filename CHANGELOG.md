@@ -1,5 +1,13 @@
 # TellTale WaveSync - Change Summary
 
+## v2.0.6 - Improved UI, Feature Guide, custom temp folder, cleaner overlap protection
+
+- **Improved UI:** Engine & Clocks, Sync Options, Quick Presets and Advanced are collapsible sections with live summary pills. Sync Options starts expanded. The header is refreshed and adds **?** Feature Guide and **⚙** Settings buttons.
+- **Feature Guide:** a quick reference for every tool and toggle, including the recommended Organize then Sync workflow.
+- **Settings and custom temp folder:** choose where Sync Natively writes temporary WAV files, or leave it blank for Windows `%TEMP%`. You can also turn the disk-space warning back on. The chosen folder is shown in the Sync Natively confirmation prompt.
+- **Overlap protection is always on:** the "Keep overlapping clips on separate tracks" toggle has been removed. Overlapping synced clips always go to extra Sync Lanes. Unaligned clips that would collide with a synced take move to dedicated `Unaligned (Video)` and `Unaligned (Audio)` tracks, keeping linked A/V groups together.
+- **No engine change:** the matching engine is unchanged from v2.0.5. 125 Rust tests pass.
+
 ## v2.0.5 - Sync Natively, improved track splitting, safer clocks
 
 - **Sync Natively:** on by default. VEGAS renders each clip's audio to a temporary WAV and WaveSync matches from those files, for more reliable results. Temp files are removed after sync. Projects over 12 hours use FFmpeg automatically, and you can turn Sync Natively off at any time.
