@@ -30,6 +30,23 @@ The matching engine is unchanged from v2.0.5.
 - [TellTale_WaveSync_v2.0.6_DLLs_and_Installer.zip](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/TellTale_WaveSync_v2.0.6_DLLs_and_Installer.zip)
 - [SHA256SUMS.txt](https://github.com/mtanarrator/TellTale-Wavesync/releases/download/v2.0.6/SHA256SUMS.txt)
 
-The v2.0.6 installers are not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+The v2.0.6 installers are not yet code-signed. Windows SmartScreen may show **Unknown publisher**.
+
+## Optional: check your download
+
+You do not need to do this to use WaveSync. It is here if you want to be sure the file you downloaded is the one I published.
+
+Every file has a unique fingerprint (called SHA-256). If the fingerprint of your download matches the fingerprint in `SHA256SUMS.txt`, the file is intact and has not been changed.
+
+1. Open the folder where you saved the installer, usually **Downloads**.
+2. Right-click the folder and choose **Open in Terminal** (Windows 11) or **Open PowerShell window here** (Windows 10).
+3. Paste this line and press Enter, replacing the file name if you downloaded the MSI instead:
+
+```powershell
+Get-FileHash .\TellTale_WaveSync_Setup_v2.0.6.exe -Algorithm SHA256
+```
+
+4. Compare the long code it prints with the matching line in `SHA256SUMS.txt`. It has to match exactly.
+5. If it does not match, delete the file and download it again.
 
 Project: https://github.com/mtanarrator/TellTale-Wavesync

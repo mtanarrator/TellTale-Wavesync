@@ -17,7 +17,24 @@ TellTale WaveSync is a native VEGAS Pro extension powered by a SIMD-accelerated 
 | **Checksums** | [SHA256SUMS.txt](SHA256SUMS.txt) |
 | **Release notes** | [RELEASE_NOTES_v2.0.6.md](RELEASE_NOTES_v2.0.6.md) |
 
-> The v2.0.6 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**; verify the SHA-256 in `SHA256SUMS.txt` before running.
+> The v2.0.6 installer is not yet code-signed. Windows SmartScreen may show **Unknown publisher**.
+
+### Optional: check your download
+
+You do not need to do this to use WaveSync. It is here if you want to be sure the file you downloaded is the one I published.
+
+Every file has a unique fingerprint (called SHA-256). If the fingerprint of your download matches the fingerprint in `SHA256SUMS.txt`, the file is intact and has not been changed.
+
+1. Open the folder where you saved the installer, usually **Downloads**.
+2. Right-click the folder and choose **Open in Terminal** (Windows 11) or **Open PowerShell window here** (Windows 10).
+3. Paste this line and press Enter, replacing the file name if you downloaded the MSI instead:
+
+```powershell
+Get-FileHash .\TellTale_WaveSync_Setup_v2.0.6.exe -Algorithm SHA256
+```
+
+4. Compare the long code it prints with the matching line in `SHA256SUMS.txt`. It has to match exactly.
+5. If it does not match, delete the file and download it again.
 
 ---
 
